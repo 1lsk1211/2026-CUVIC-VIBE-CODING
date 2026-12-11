@@ -162,3 +162,41 @@ Claude Code에 입력한 프롬프트가 `.claude/hooks/log-prompt.js`에 의해
 ### 2026-11-08 19:04:11 (session 7bd5afb0)
 
 > 괜찮네 일단 이대로 커밋하자
+
+<!-- 아래 2026-12-11 기록은 WSL에 node가 없어 훅이 실행되지 않아 수동으로 옮긴 것이다. 시각은 기록되지 않았다. -->
+
+### 2026-12-11 (수동 기록)
+
+> 3단계: 회의록 LLM 분석 및 결과 병합, 커밋 상세 캐시(Supabase)를 진행하려고 하는데, LLM 서비스는 충북대학교에서 지원해주는 Nova AI를 사용하려고 하는데
+
+### 2026-12-11 (수동 기록)
+
+> 충북대학교 생성형 AI 플랫폼 NOVA API Gateway에 오신 것을 환영합니다! 🙌
+> API Gateway는 OpenAI, Anthropic, Google Gemini, xAI, Perplexity 등 주요 AI 제공업체의 모델을 하나의 API 키와 하나의 Base URL로 통합 제공하는 LLM 게이트웨이입니다.
+> 기존에 사용하시던 OpenAI SDK나 Anthropic SDK를 그대로 사용하면서, Base URL만 변경하면 바로 시작할 수 있습니다
+
+### 2026-12-11 (수동 기록)
+
+> Base URL : https://factchat-cloud.mindlogic.ai/v1/gateway/claude
+> 쓸 모델 : claude-haiku-5-5
+> 외부 접근 가능한걸로 알고 있어
+
+### 2026-12-11 (수동 기록)
+
+> LLM 클라이언트와 회의록 파싱기능을 만들어 보자 작업하고 있으면 내가 API키 넣어줄게
+
+### 2026-12-11 22:08:48 (session f9a4a7f4)
+
+> API키 로컬 생성했음
+
+### 2026-12-11 22:12:44 (session f9a4a7f4)
+
+> 저장했어 호출해봐
+
+### 2026-12-11 22:14:16 (session f9a4a7f4)
+
+> 커밋 하자
+
+### 2026-12-11 22:15:29 (session f9a4a7f4)
+
+> 응 noreply로 설정하고 커밋해
