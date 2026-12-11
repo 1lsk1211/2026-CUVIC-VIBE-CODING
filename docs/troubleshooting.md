@@ -27,4 +27,9 @@
 ## 2026-11-04 GraphQL 페이지네이션 루프의 TS7022 빌드 오류
 - **문제**: `npm test`는 통과했지만 `npm run build`가 `repository implicitly has type 'any'` 오류로 실패했다.
 - **원인**: 루프 안에서 응답을 바로 구조 분해하자, 응답으로 갱신되는 커서 변수와 타입 추론이 순환했다.
-- **해결**: 응답을 `ActivityQueryResult` 타입의 변수에 먼저 담은 뒤 구조 분해했다.
+- **해결**: 응답을 `ActivityQueryResult` 타입의 변수에 먼저 담은 뒤 구조 분해했다..
+
+## 2026-12-11 NOVA 게이트웨이 호출 경로 확인
+- **문제**: NOVA API Gateway가 OpenAI·Anthropic 형식을 모두 지원한다고 안내되어 어떤 형식과 경로로 호출해야 하는지 불분명했다.
+- **원인**: Base URL이 `.../v1/gateway/claude`로 Anthropic 전용이었고, 키 없이 호출해 보니 `/v1/messages`는 401(Bearer 토큰 필요), `/messages`는 404였다.
+- **해결**: OpenAI 호환 방식 대신 `@anthropic-ai/sdk`에 `baseURL`과 `authToken`(Bearer)을 넘겨 호출한다.
