@@ -6,6 +6,7 @@ import type {
   MeetingNoteInput,
   ParsedMeeting,
 } from "@/types/meeting";
+import { findUnknownNumbers } from "./verify-numbers";
 
 const outputSchema = z.object({
   date: z
@@ -43,8 +44,9 @@ export function extractJsonObject(text: string): unknown {
 }
 
 /**
- * LLM 응답을 스키마로 검증하고, 팀원 id와 줄 번호가 입력에 실제로 있는지 확인한다.
- * 하나라도 입력에 없는 값을 가리키면 전체를 거부한다. 근거 원문은 코드가 붙인다.
+ * LLM 응답을 스키마로 검증하고, 팀원 id와 줄 번호가 입력에 실제로 있는지,
+ * 요약의 숫자가 근거 줄에 있는지 확인한다. 하나라도 어긋나면 전체를 거부한다.
+ * 근거 원문은 코드가 붙인다.
  */
 export function validateMeetingOutput(
   text: string,
@@ -67,6 +69,16 @@ export function validateMeetingOutput(
     .flatMap((item) => item.lines)
     .find((line) => !lineByNumber.has(line));
   if (unknownLine !== undefined) return { ok: false, reason: "unknown_line" };
+
+  // 요약의 숫자는 그 항목의 근거 줄에 있어야 한다. 계산하거나 지어낸 숫자를 막는다.
+  const hasUnknownNumber = output.items.some(
+    (item) =>
+      findUnknownNumbers(
+        item.summary,
+        item.lines.map((line) => (lineByNumber.get(line) as MeetingLine).text),
+      ).length > 0,
+  );
+  if (hasUnknownNumber) return { ok: false, reason: "unknown_number" };
 
   const items: MeetingItem[] = output.items.map((item) => ({
     kind: item.kind,
