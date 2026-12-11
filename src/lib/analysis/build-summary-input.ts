@@ -7,7 +7,8 @@ import type {
 } from "@/types/summary";
 import type { TruncatedScope } from "./analysis-scope";
 import type { TeamRow } from "./apply-team-mapping";
-import type { EvidenceKind, MemberScores, ScoreMetricKey } from "./score-axes";
+import type { EvidenceKind, MemberScores } from "./score-axes";
+import { sumMemberMetrics } from "./team-totals";
 
 /** localId가 가리키는 실제 근거. URL은 이 값으로 코드가 만든다. */
 export interface SummaryEvidenceRef {
@@ -94,19 +95,9 @@ function pickRecent(
   );
 }
 
-const METRICS: readonly { key: ScoreMetricKey; label: string }[] = [
-  { key: "commits", label: "커밋" },
-  { key: "changedLines", label: "변경 라인" },
-  { key: "pullRequests", label: "PR" },
-  { key: "reviews", label: "리뷰" },
-  { key: "issues", label: "이슈" },
-];
-
-function sumMetrics(rows: readonly TeamRow[]): SummaryMetric[] {
-  return METRICS.map(({ key, label }) => ({
-    label,
-    value: rows.reduce((sum, row) => sum + row[key], 0),
-  }));
+/** 요약 입력에는 key 없이 라벨과 값만 넣는다. */
+function toSummaryMetrics(rows: readonly TeamRow[]): SummaryMetric[] {
+  return sumMemberMetrics(rows).map(({ label, value }) => ({ label, value }));
 }
 
 /**
@@ -157,7 +148,7 @@ export function buildSummaryInput(
     members.push({
       memberId: row.id,
       displayName: row.displayName,
-      metrics: sumMetrics([row]),
+      metrics: toSummaryMetrics([row]),
       // 0%는 "1% 미만"과 구분되지 않아 넣지 않는다.
       shares: (sharesById.get(row.id) ?? [])
         .filter((axis) => axis.share > 0)
@@ -170,7 +161,7 @@ export function buildSummaryInput(
     request: {
       team: {
         memberCount: memberRows.length,
-        totals: sumMetrics(memberRows),
+        totals: toSummaryMetrics(memberRows),
         evidence: pickRecent(allCandidates, TEAM_EVIDENCE_LIMITS).map(toInput),
       },
       members,
