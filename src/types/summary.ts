@@ -42,14 +42,18 @@ export interface SummaryRequest {
   scopes: SummaryScope[];
 }
 
-export interface SummarySentence {
+/** 주제 하나로 묶은 작업 단락 */
+export interface SummaryBlock {
+  /** 짧은 주제 제목. 예: LLM 연동, 리포트 화면 */
+  topic: string;
+  /** 1~2문장 단락 */
   text: string;
   /** 근거 localId. URL은 클라이언트가 코드로 붙인다. */
   evidence: string[];
 }
 
 export type SummaryOutcome =
-  | { targetId: string; status: "ok"; sentences: SummarySentence[] }
+  | { targetId: string; status: "ok"; blocks: SummaryBlock[] }
   | { targetId: string; status: "failed"; error: string };
 
 export interface SummaryResponse {

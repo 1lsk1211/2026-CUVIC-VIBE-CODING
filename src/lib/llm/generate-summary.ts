@@ -8,9 +8,9 @@ import {
 import { callWithValidation } from "./call-with-validation";
 import type { LlmCall, LlmRequest } from "./client";
 import {
-  MEMBER_SUMMARY_MAX_SENTENCES,
+  MEMBER_SUMMARY_MAX_BLOCKS,
   MEMBER_SUMMARY_SYSTEM_PROMPT,
-  TEAM_SUMMARY_MAX_SENTENCES,
+  TEAM_SUMMARY_MAX_BLOCKS,
   TEAM_SUMMARY_SYSTEM_PROMPT,
   buildMemberSummaryPrompt,
   buildTeamSummaryPrompt,
@@ -36,7 +36,7 @@ async function runTask(call: LlmCall, task: SummaryTask): Promise<SummaryOutcome
     "summary",
   );
   return result.ok
-    ? { targetId: task.targetId, status: "ok", sentences: result.value }
+    ? { targetId: task.targetId, status: "ok", blocks: result.value }
     : { targetId: task.targetId, status: "failed", error: result.error };
 }
 
@@ -57,7 +57,7 @@ export async function generateSummaries(
         maxTokens: MAX_OUTPUT_TOKENS,
       },
       constraints: {
-        maxSentences: TEAM_SUMMARY_MAX_SENTENCES,
+        maxBlocks: TEAM_SUMMARY_MAX_BLOCKS,
         evidenceIds: new Set(team.evidence.map((item) => item.localId)),
         allowedNumbers: teamAllowedNumbers(team, scopes),
       },
@@ -70,7 +70,7 @@ export async function generateSummaries(
         maxTokens: MAX_OUTPUT_TOKENS,
       },
       constraints: {
-        maxSentences: MEMBER_SUMMARY_MAX_SENTENCES,
+        maxBlocks: MEMBER_SUMMARY_MAX_BLOCKS,
         evidenceIds: new Set(member.evidence.map((item) => item.localId)),
         allowedNumbers: memberAllowedNumbers(member, scopes),
       },
