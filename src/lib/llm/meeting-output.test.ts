@@ -112,6 +112,48 @@ describe("validateMeetingOutput", () => {
     });
   });
 
+  it("요약에 근거 줄에 없는 숫자가 있으면 거부한다", () => {
+    const result = validateMeetingOutput(
+      output({
+        items: [
+          { kind: "report", summary: "API 설계 3건을 공유했다.", memberIds: ["u2"], lines: [4] },
+        ],
+      }),
+      members,
+      note,
+      lines,
+    );
+    expect(result).toEqual({ ok: false, reason: "unknown_number" });
+  });
+
+  it("다른 항목의 근거 줄에 있는 숫자는 허용하지 않는다", () => {
+    const result = validateMeetingOutput(
+      output({
+        items: [
+          { kind: "report", summary: "2026년에 공유했다.", memberIds: ["u2"], lines: [4] },
+        ],
+      }),
+      members,
+      note,
+      lines,
+    );
+    expect(result).toEqual({ ok: false, reason: "unknown_number" });
+  });
+
+  it("근거 줄에 있는 숫자는 요약에 써도 된다", () => {
+    const result = validateMeetingOutput(
+      output({
+        items: [
+          { kind: "decision", summary: "2026-03-02 회의를 열었다.", memberIds: [], lines: [1] },
+        ],
+      }),
+      members,
+      note,
+      lines,
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("날짜가 없으면 null로 둔다", () => {
     const result = validateMeetingOutput(output({ date: null }), members, note, lines);
     expect(result.ok && result.meeting.date).toBeNull();

@@ -39,6 +39,18 @@ describe("parseMeetingNote", () => {
     expect(call.mock.calls).toHaveLength(2);
   });
 
+  it("근거에 없는 숫자로 거부되면 다시 요청한다", async () => {
+    const withNumber = JSON.stringify({
+      ...JSON.parse(valid),
+      items: [{ kind: "action_item", summary: "화면 3개를 맡았다.", memberIds: ["u1"], lines: [1] }],
+    });
+    const call = fakeCall(withNumber, valid);
+    const result = await parseMeetingNote(call, members, note);
+
+    expect(result.status).toBe("ok");
+    expect(call.mock.calls).toHaveLength(2);
+  });
+
   it("다시 요청해도 맞지 않으면 실패로 표시한다", async () => {
     const call = fakeCall("{}", "{}");
     const result = await parseMeetingNote(call, members, note);
