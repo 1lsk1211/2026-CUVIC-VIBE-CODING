@@ -10,6 +10,7 @@ import {
 } from "@/lib/analysis/apply-team-mapping";
 import { scoreTeamRows } from "@/lib/analysis/score-axes";
 import type { AnalyzeResponse, RepoRef } from "@/types/github";
+import { ActivitySummary } from "./ActivitySummary";
 import { AuthorStatsTable } from "./AuthorStatsTable";
 import { EvidencePanel } from "./EvidencePanel";
 import {
@@ -68,7 +69,7 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
 
   const rows = useMemo(() => applyTeamMapping(result.authors, mapping), [result.authors, mapping]);
   const scores = useMemo(() => scoreTeamRows(rows), [rows]);
-  const scopes = getTruncatedScopes(result);
+  const scopes = useMemo(() => getTruncatedScopes(result), [result]);
 
   // 묶기로 사라진 행은 선택에서 자동으로 빠진다.
   const activeCompare = compare.filter((entry) => scores.some((member) => member.id === entry.id));
@@ -147,6 +148,17 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
         <p className="text-sm text-neutral-600 dark:text-neutral-400">집계할 활동이 없습니다.</p>
       ) : (
         <>
+          {scores.length > 0 && (
+            <ActivitySummary
+              rows={rows}
+              scores={scores}
+              catalog={result.evidenceCatalog}
+              scopes={scopes}
+              repo={result.repo}
+              mappingKey={JSON.stringify(mapping)}
+            />
+          )}
+
           <div className="flex flex-col gap-3">
             <h2 className="text-base font-semibold">팀원별 활동</h2>
             {scores.length === 0 ? (

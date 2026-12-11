@@ -38,3 +38,10 @@ export function describeShare({ raw, share }: AxisScore): string {
 export function describeRaw({ raw }: AxisScore): string {
   return raw.map((metric) => `${metric.label} ${formatNumber(metric.value)}`).join(" · ");
 }
+
+/** API 오류 응답을 안내 문구로 바꾼다. 재시도 시각이 있으면 함께 알린다. */
+export function describeApiError(body: { error: string; retryAt?: string }): string {
+  if (!body.retryAt) return body.error;
+  const time = new Date(body.retryAt).toLocaleTimeString("ko-KR");
+  return `${body.error} ${time} 이후 다시 시도해 주세요.`;
+}
