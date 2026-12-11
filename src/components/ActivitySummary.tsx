@@ -7,7 +7,7 @@ import { buildSummaryInput, type SummaryEvidenceRef } from "@/lib/analysis/build
 import { linkSummaryEvidence } from "@/lib/analysis/link-summary-evidence";
 import type { MemberScores } from "@/lib/analysis/score-axes";
 import type { AnalyzeErrorResponse, EvidenceCatalog, RepoRef } from "@/types/github";
-import type { SummaryOutcome, SummaryResponse, SummarySentence } from "@/types/summary";
+import type { SummaryBlock, SummaryOutcome, SummaryResponse } from "@/types/summary";
 import { describeApiError } from "./report-shared";
 import { Avatar } from "./ui/Avatar";
 import { Card } from "./ui/Card";
@@ -37,24 +37,25 @@ interface ActivitySummaryProps {
 
 const FAILED_MESSAGE = "요약을 만들지 못했습니다. 아래 차트와 표의 수치를 참고해 주세요.";
 
-function Sentences({
-  sentences,
+function Blocks({
+  blocks,
   refs,
   catalog,
   repo,
 }: {
-  sentences: readonly SummarySentence[];
+  blocks: readonly SummaryBlock[];
   refs: Record<string, SummaryEvidenceRef>;
   catalog: EvidenceCatalog;
   repo: RepoRef;
 }) {
   return (
-    <ul className="flex flex-col gap-2 text-sm leading-6">
-      {sentences.map((sentence, index) => (
-        <li key={index}>
-          {sentence.text}
-          <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
-            {linkSummaryEvidence(sentence.evidence, refs, catalog, repo).map((link) => (
+    <ul className="flex flex-col gap-3">
+      {blocks.map((block, index) => (
+        <li key={index} className="rounded-xl border border-line bg-surface p-3">
+          <h4 className="text-sm font-semibold">{block.topic}</h4>
+          <p className="mt-1 text-sm leading-6">{block.text}</p>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {linkSummaryEvidence(block.evidence, refs, catalog, repo).map((link) => (
               <EvidenceChip
                 key={link.localId}
                 kind={link.kind}
@@ -63,7 +64,7 @@ function Sentences({
                 title={link.title}
               />
             ))}
-          </span>
+          </div>
         </li>
       ))}
     </ul>
@@ -89,7 +90,7 @@ function OutcomeBody({
   if (outcome.status === "failed") {
     return <p className="text-sm text-muted">{FAILED_MESSAGE}</p>;
   }
-  return <Sentences sentences={outcome.sentences} refs={refs} catalog={catalog} repo={repo} />;
+  return <Blocks blocks={outcome.blocks} refs={refs} catalog={catalog} repo={repo} />;
 }
 
 /** 버튼을 누르면 팀·팀원별 활동 요약을 만든다. 수치는 계산하지 않고 이미 집계된 값을 넘긴다. */
@@ -213,7 +214,7 @@ export function ActivitySummary({
           </div>
           <ul className="grid gap-4 md:grid-cols-2">
             {members.map((member) => (
-              <li key={member.id} className="rounded-xl border border-line p-4">
+              <li key={member.id} className="rounded-xl bg-surface-muted p-4">
                 <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
                   <Avatar name={member.displayName} />
                   <span className="min-w-0 truncate">{member.displayName}</span>

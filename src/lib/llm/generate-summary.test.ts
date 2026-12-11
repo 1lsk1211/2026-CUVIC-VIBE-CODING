@@ -33,7 +33,7 @@ const request: SummaryRequest = {
 };
 
 function sentence(text: string, evidence: string[]) {
-  return JSON.stringify({ sentences: [{ text, evidence }] });
+  return JSON.stringify({ blocks: [{ topic: "작업", text, evidence }] });
 }
 
 /** 시스템 프롬프트와 팀원 이름으로 응답을 고른다. 동시 실행이라 호출 순서에 기대지 않는다. */
