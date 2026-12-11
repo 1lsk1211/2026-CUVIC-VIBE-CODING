@@ -14,6 +14,7 @@ import type { AnalyzeResponse, RepoRef } from "@/types/github";
 import { ActivitySummary } from "./ActivitySummary";
 import { AuthorStatsTable } from "./AuthorStatsTable";
 import { EvidencePanel } from "./EvidencePanel";
+import { RetroQuestions } from "./RetroQuestions";
 import {
   type CompareEntry,
   EVIDENCE_LABELS,
@@ -176,6 +177,16 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
               catalog={result.evidenceCatalog}
               scopes={scopes}
               repo={result.repo}
+              mappingKey={JSON.stringify(mapping)}
+            />
+          )}
+
+          {scores.length > 0 && (
+            <RetroQuestions
+              rows={rows}
+              scores={scores}
+              catalog={result.evidenceCatalog}
+              scopes={scopes}
               mappingKey={JSON.stringify(mapping)}
             />
           )}
