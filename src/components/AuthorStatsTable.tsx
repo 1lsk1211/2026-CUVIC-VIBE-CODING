@@ -116,8 +116,13 @@ export function AuthorStatsTable({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-base font-semibold">수치 표</h2>
+    <section
+      aria-labelledby="stats-table-heading"
+      className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm"
+    >
+      <h2 id="stats-table-heading" className="text-base font-semibold">
+        수치 표
+      </h2>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <button
           type="button"
@@ -132,9 +137,9 @@ export function AuthorStatsTable({
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-neutral-100 dark:bg-neutral-900">
+          <thead className="bg-surface-muted">
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">
                 작성자
@@ -172,6 +177,6 @@ export function AuthorStatsTable({
         이 수치는 대화를 위한 활동 근거이며, 기여도를 판정하지 않습니다. 이름만 같은 작성자는
         자동으로 합치지 않습니다. 본인 PR에 남긴 리뷰는 리뷰 수에 포함하지 않습니다.
       </p>
-    </div>
+    </section>
   );
 }

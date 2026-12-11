@@ -1,9 +1,11 @@
 import type { AuthorEvidence, EvidenceCatalog, RepoRef } from "@/types/github";
 import type { SummaryEvidenceRef } from "./build-summary-input";
 import { resolveEvidence } from "./resolve-evidence";
+import type { EvidenceKind } from "./score-axes";
 
 export interface SummaryLink {
   localId: string;
+  kind: EvidenceKind;
   url: string;
   /** 예: 커밋 a1b2c3d, PR #12, 리뷰 · PR #7, 이슈 #3 */
   label: string;
@@ -29,7 +31,7 @@ export function linkSummaryEvidence(
   catalog: EvidenceCatalog,
   repo: RepoRef,
 ): SummaryLink[] {
-  return localIds.flatMap((localId) => {
+  return localIds.flatMap((localId): SummaryLink[] => {
     const ref = refs[localId];
     if (!ref) return [];
     const resolved = resolveEvidence(singleEvidence(ref), catalog, repo);
@@ -37,21 +39,21 @@ export function linkSummaryEvidence(
     switch (ref.kind) {
       case "commits": {
         const [item] = resolved.commits;
-        return [{ localId, url: item.url, label: `커밋 ${item.id.slice(0, 7)}`, title: item.title }];
+        return [{ localId, kind: ref.kind, url: item.url, label: `커밋 ${item.id.slice(0, 7)}`, title: item.title }];
       }
       case "pullRequests": {
         const [item] = resolved.pullRequests;
-        return [{ localId, url: item.url, label: `PR #${item.id}`, title: item.title }];
+        return [{ localId, kind: ref.kind, url: item.url, label: `PR #${item.id}`, title: item.title }];
       }
       case "reviews": {
         const [item] = resolved.reviews;
         return [
-          { localId, url: item.url, label: `리뷰 · PR #${item.pullNumber}`, title: item.title },
+          { localId, kind: ref.kind, url: item.url, label: `리뷰 · PR #${item.pullNumber}`, title: item.title },
         ];
       }
       case "issues": {
         const [item] = resolved.issues;
-        return [{ localId, url: item.url, label: `이슈 #${item.id}`, title: item.title }];
+        return [{ localId, kind: ref.kind, url: item.url, label: `이슈 #${item.id}`, title: item.title }];
       }
     }
   });

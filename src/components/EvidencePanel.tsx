@@ -205,7 +205,7 @@ export function EvidencePanel({
     <section
       ref={panelRef}
       aria-label="수치의 근거"
-      className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700"
+      className="rounded-2xl border border-line bg-surface p-5 shadow-sm"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold">수치의 근거</h2>
