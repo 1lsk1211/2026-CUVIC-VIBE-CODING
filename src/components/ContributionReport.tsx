@@ -9,6 +9,7 @@ import {
   type TeamMapping,
 } from "@/lib/analysis/apply-team-mapping";
 import { scoreTeamRows } from "@/lib/analysis/score-axes";
+import { sumMemberMetrics } from "@/lib/analysis/team-totals";
 import type { AnalyzeResponse, RepoRef } from "@/types/github";
 import { ActivitySummary } from "./ActivitySummary";
 import { AuthorStatsTable } from "./AuthorStatsTable";
@@ -20,6 +21,8 @@ import {
   formatNumber,
   MAX_COMPARE,
 } from "./report-shared";
+import { Card } from "./ui/Card";
+import { StatTile } from "./ui/StatTile";
 
 // 분석 결과가 나온 뒤에만 차트 라이브러리를 불러온다.
 const RadarCards = dynamic(() => import("./RadarCards").then((module) => module.RadarCards), {
@@ -69,6 +72,7 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
 
   const rows = useMemo(() => applyTeamMapping(result.authors, mapping), [result.authors, mapping]);
   const scores = useMemo(() => scoreTeamRows(rows), [rows]);
+  const totals = useMemo(() => sumMemberMetrics(rows), [rows]);
   const scopes = useMemo(() => getTruncatedScopes(result), [result]);
 
   // 묶기로 사라진 행은 선택에서 자동으로 빠진다.
@@ -107,45 +111,62 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-        <h2 className="text-base font-semibold text-foreground">
-          {result.repo.owner}/{result.repo.name}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-bold">
+            {result.repo.owner}/{result.repo.name}
+          </h2>
           {result.defaultBranch && (
-            <span className="ml-2 font-normal text-neutral-500">{result.defaultBranch} 브랜치</span>
+            <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-muted">
+              {result.defaultBranch} 브랜치
+            </span>
           )}
-        </h2>
-        <p>
-          커밋 {formatNumber(result.analyzedCommits)}개 중 {formatNumber(result.countedCommits)}개를
-          집계했습니다.
-        </p>
-        <p>
-          제외: 머지 커밋 {formatNumber(result.mergeCommits)}개, 생성 파일만 바꿨거나 변경 파일이
-          없는 커밋 {formatNumber(result.commitsWithoutCountableFiles)}개, 생성 파일 변경{" "}
-          {formatNumber(result.excludedFileChanges)}건({formatNumber(result.excludedLines)}라인)
-        </p>
-        <p className="mt-2">
-          수집한 활동: PR {formatNumber(activity.collectedPullRequests)}개, 리뷰{" "}
-          {formatNumber(activity.collectedReviews)}개, 이슈 {formatNumber(activity.collectedIssues)}
-          개
-        </p>
-        {result.unattributedActivities > 0 && (
-          <p>
-            작성자 계정 정보가 없는 활동 {formatNumber(result.unattributedActivities)}건은 작성자별
-            수치에 포함되지 않았습니다.
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <dl aria-label="팀원 합계" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {totals.map((metric) => (
+              <StatTile key={metric.key} label={metric.label} value={metric.value} />
+            ))}
+          </dl>
+          <p className="text-xs text-muted">
+            팀원 합계입니다. AI·BOT 계정은 차트 비교와 같이 합계에서 제외했습니다.
           </p>
-        )}
+        </div>
+
         {scopes.length > 0 && (
-          <p className="mt-2 rounded bg-amber-100 px-3 py-2 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
             {describeTruncation(scopes)}
           </p>
         )}
-        <p className="mt-2">
-          GitHub에 기록된 활동만 반영합니다. 회의, 설계 논의 등은 아직 포함되지 않습니다.
-        </p>
+
+        <div className="flex flex-col gap-1 rounded-xl bg-surface-muted px-4 py-3 text-xs leading-5 text-muted">
+          <p>
+            커밋 {formatNumber(result.analyzedCommits)}개 중 {formatNumber(result.countedCommits)}
+            개를 집계했습니다. 제외: 머지 커밋 {formatNumber(result.mergeCommits)}개, 생성 파일만
+            바꿨거나 변경 파일이 없는 커밋 {formatNumber(result.commitsWithoutCountableFiles)}개,
+            생성 파일 변경 {formatNumber(result.excludedFileChanges)}건(
+            {formatNumber(result.excludedLines)}라인)
+          </p>
+          <p>
+            수집한 활동: PR {formatNumber(activity.collectedPullRequests)}개, 리뷰{" "}
+            {formatNumber(activity.collectedReviews)}개, 이슈{" "}
+            {formatNumber(activity.collectedIssues)}개
+          </p>
+          {result.unattributedActivities > 0 && (
+            <p>
+              작성자 계정 정보가 없는 활동 {formatNumber(result.unattributedActivities)}건은
+              작성자별 수치에 포함되지 않았습니다.
+            </p>
+          )}
+          <p>GitHub에 기록된 활동만 반영합니다. 회의, 설계 논의 등은 아직 포함되지 않습니다.</p>
+        </div>
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">집계할 활동이 없습니다.</p>
+        <Card as="div">
+          <p className="text-sm text-muted">집계할 활동이 없습니다.</p>
+        </Card>
       ) : (
         <>
           {scores.length > 0 && (
@@ -159,12 +180,9 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
             />
           )}
 
-          <div className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold">팀원별 활동</h2>
+          <Card title="팀원별 활동" titleId="member-activity-heading">
             {scores.length === 0 ? (
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                차트로 비교할 팀원 활동이 없습니다.
-              </p>
+              <p className="text-sm text-muted">차트로 비교할 팀원 활동이 없습니다.</p>
             ) : (
               <RadarCards
                 members={scores}
@@ -175,7 +193,7 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
                 onSelectAxis={selectAxis}
               />
             )}
-          </div>
+          </Card>
 
           {activeSelection && (
             <EvidencePanel
