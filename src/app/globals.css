@@ -1,8 +1,30 @@
 @import "tailwindcss";
 
+/*
+ * 디자인 토큰. 글자와 배경 조합은 명도 대비 4.5:1 이상으로 맞췄다.
+ * 차트 색(--chart-*)은 리포트 2단계에서 정한 값을 그대로 쓴다.
+ */
 :root {
-  --background: #ffffff;
+  --background: #f4f5f7;
   --foreground: #171717;
+  --surface: #ffffff;
+  --surface-muted: #f1f3f5;
+  --line: #e3e5e8;
+  --muted: #5b6170;
+  --accent: #2563eb;
+  --accent-soft: #eff6ff;
+  --link: #1d4ed8;
+
+  /* 근거 종류별 칩 (글자 / 배경) */
+  --ev-commit: #1d4ed8;
+  --ev-commit-bg: #eff6ff;
+  --ev-pr: #6d28d9;
+  --ev-pr-bg: #f5f3ff;
+  --ev-review: #047857;
+  --ev-review-bg: #ecfdf5;
+  --ev-issue: #b45309;
+  --ev-issue-bg: #fffbeb;
+
   --chart-series-1: #2a78d6;
   --chart-series-2: #eb6834;
   --chart-series-3: #1baf7a;
@@ -14,14 +36,46 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-link: var(--link);
+  --color-ev-commit: var(--ev-commit);
+  --color-ev-commit-bg: var(--ev-commit-bg);
+  --color-ev-pr: var(--ev-pr);
+  --color-ev-pr-bg: var(--ev-pr-bg);
+  --color-ev-review: var(--ev-review);
+  --color-ev-review-bg: var(--ev-review-bg);
+  --color-ev-issue: var(--ev-issue);
+  --color-ev-issue-bg: var(--ev-issue-bg);
+  --font-sans: var(--font-noto-sans-kr);
   --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
+    --background: #0b0c0f;
     --foreground: #ededed;
+    --surface: #16171b;
+    --surface-muted: #1e2026;
+    --line: #2a2d35;
+    --muted: #a1a1aa;
+    --accent: #2563eb;
+    --accent-soft: #172554;
+    --link: #93c5fd;
+
+    --ev-commit: #93c5fd;
+    --ev-commit-bg: #172554;
+    --ev-pr: #c4b5fd;
+    --ev-pr-bg: #2e1065;
+    --ev-review: #6ee7b7;
+    --ev-review-bg: #022c22;
+    --ev-issue: #fcd34d;
+    --ev-issue-bg: #451a03;
+
     --chart-series-1: #3987e5;
     --chart-series-2: #d95926;
     --chart-series-3: #199e70;
@@ -34,5 +88,5 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
 }

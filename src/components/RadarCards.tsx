@@ -19,6 +19,7 @@ import {
   MAX_COMPARE,
   seriesColor,
 } from "./report-shared";
+import { Avatar } from "./ui/Avatar";
 
 const INITIAL_CARDS = 12;
 const NEUTRAL_COLOR = "var(--chart-neutral)";
@@ -150,7 +151,7 @@ function OverlayChart({
     selection?.axisId === axisId && selection.rowIds.join() === rowIds.join();
 
   return (
-    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+    <div className="rounded-xl border border-line bg-surface-muted p-4">
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {series.map(({ member, color }) => (
           <li key={member.id} className="flex items-center gap-1.5">
@@ -218,7 +219,7 @@ export function RadarCards({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+      <div className="flex flex-col gap-1 text-xs text-muted">
         <p>점선은 팀원 수로 똑같이 나눈 몫이고, 바깥쪽 끝은 그 2배 이상입니다.</p>
         {axisNotes.map((axis) => (
           <p key={axis.axisId}>
@@ -247,20 +248,23 @@ export function RadarCards({
           return (
             <li
               key={member.id}
-              className="flex min-w-0 flex-col rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"
+              className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  aria-pressed={isMemberSelected}
-                  aria-label={`${member.displayName} 전체 근거 보기`}
-                  onClick={() => onSelectMember(member.id)}
-                  className={`min-w-0 truncate rounded px-1 text-left font-medium hover:underline ${
-                    isMemberSelected ? BUTTON_ACTIVE : ""
-                  }`}
-                >
-                  {member.displayName}
-                </button>
+                <div className="flex min-w-0 items-center gap-2">
+                  <Avatar name={member.displayName} />
+                  <button
+                    type="button"
+                    aria-pressed={isMemberSelected}
+                    aria-label={`${member.displayName} 전체 근거 보기`}
+                    onClick={() => onSelectMember(member.id)}
+                    className={`min-w-0 truncate rounded px-1 text-left font-medium hover:underline ${
+                      isMemberSelected ? BUTTON_ACTIVE : ""
+                    }`}
+                  >
+                    {member.displayName}
+                  </button>
+                </div>
                 <label className="flex shrink-0 items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400">
                   <input
                     type="checkbox"

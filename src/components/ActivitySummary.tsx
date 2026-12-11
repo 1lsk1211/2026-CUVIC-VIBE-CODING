@@ -9,6 +9,10 @@ import type { MemberScores } from "@/lib/analysis/score-axes";
 import type { AnalyzeErrorResponse, EvidenceCatalog, RepoRef } from "@/types/github";
 import type { SummaryOutcome, SummaryResponse, SummarySentence } from "@/types/summary";
 import { describeApiError } from "./report-shared";
+import { Avatar } from "./ui/Avatar";
+import { Card } from "./ui/Card";
+import { EvidenceChip } from "./ui/EvidenceChip";
+import { Skeleton } from "./ui/Skeleton";
 
 type SummaryState =
   | { status: "idle" }
@@ -49,19 +53,15 @@ function Sentences({
       {sentences.map((sentence, index) => (
         <li key={index}>
           {sentence.text}
-          <span className="ml-1 inline-flex flex-wrap gap-1 align-middle">
+          <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
             {linkSummaryEvidence(sentence.evidence, refs, catalog, repo).map((link) => (
-              <a
+              <EvidenceChip
                 key={link.localId}
+                kind={link.kind}
                 href={link.url}
-                target="_blank"
-                rel="noreferrer"
+                label={link.label}
                 title={link.title}
-                className="rounded border border-neutral-300 px-1.5 text-xs whitespace-nowrap text-blue-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-blue-400 dark:hover:bg-neutral-900"
-              >
-                {link.label}
-                <span className="sr-only"> {link.title} (새 탭에서 열림)</span>
-              </a>
+              />
             ))}
           </span>
         </li>
@@ -83,13 +83,11 @@ function OutcomeBody({
 }) {
   if (!outcome) {
     return (
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        수집 범위에서 확인된 기록이 없어 요약하지 않았습니다.
-      </p>
+      <p className="text-sm text-muted">수집 범위에서 확인된 기록이 없어 요약하지 않았습니다.</p>
     );
   }
   if (outcome.status === "failed") {
-    return <p className="text-sm text-neutral-600 dark:text-neutral-400">{FAILED_MESSAGE}</p>;
+    return <p className="text-sm text-muted">{FAILED_MESSAGE}</p>;
   }
   return <Sentences sentences={outcome.sentences} refs={refs} catalog={catalog} repo={repo} />;
 }
@@ -148,51 +146,54 @@ export function ActivitySummary({
     state.status === "idle" ? "활동 요약 만들기" : isStale ? "요약 다시 만들기" : "요약 새로 만들기";
 
   return (
-    <section aria-labelledby="activity-summary-heading" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="activity-summary-heading" className="text-base font-semibold">
-          활동 요약
-        </h2>
-        <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+    <Card
+      title="활동 요약"
+      titleId="activity-summary-heading"
+      badge={
+        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-muted">
           LLM 생성
         </span>
-      </div>
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        LLM이 커밋·PR·이슈 제목을 바탕으로 작업 내용을 요약합니다. 수치는 아래에 표시된 집계값을
-        참고하고, 근거 링크로 원문을 확인할 수 있습니다.
-      </p>
-
-      <div className="flex flex-wrap items-center gap-3">
+      }
+      actions={
         <button
           type="button"
           onClick={generate}
           disabled={loading || !hasEvidence}
-          className="rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-50"
         >
           {loading ? "요약 만드는 중…" : buttonLabel}
         </button>
-        {!hasEvidence && (
-          <span className="text-sm text-neutral-600 dark:text-neutral-400">
-            요약할 팀원 활동이 없습니다.
-          </span>
-        )}
-      </div>
-
+      }
+      description={
+        <>
+          LLM이 커밋·PR·이슈 제목을 바탕으로 작업 내용을 요약합니다. 수치는 위의 합계와 아래
+          차트·표의 집계값을 참고하고, 근거 링크로 원문을 확인할 수 있습니다.
+          {!hasEvidence && <span className="block">요약할 팀원 활동이 없습니다.</span>}
+        </>
+      }
+    >
       <div aria-live="polite">
         {loading && (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            요약을 만드는 중입니다. 팀원 수에 따라 시간이 걸릴 수 있습니다.
-          </p>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-muted">
+              요약을 만드는 중입니다. 팀원 수에 따라 시간이 걸릴 수 있습니다.
+            </p>
+            <Skeleton className="h-24" />
+            <div className="grid gap-3 md:grid-cols-2">
+              <Skeleton className="h-32" />
+              <Skeleton className="h-32" />
+            </div>
+          </div>
         )}
         {isStale && (
-          <p className="rounded bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
             팀원 묶음이 바뀌어 요약을 다시 만들어야 합니다.
           </p>
         )}
         {!isStale && state.status === "error" && (
           <p
             role="alert"
-            className="rounded-lg bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200"
+            className="rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200"
           >
             {state.message}
           </p>
@@ -201,7 +202,7 @@ export function ActivitySummary({
 
       {!isStale && state.status === "done" && (
         <div className="flex flex-col gap-4">
-          <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div className="rounded-xl bg-surface-muted p-4">
             <h3 className="mb-2 text-sm font-semibold">팀 전체</h3>
             <OutcomeBody
               outcome={state.response.team}
@@ -212,11 +213,11 @@ export function ActivitySummary({
           </div>
           <ul className="grid gap-4 md:grid-cols-2">
             {members.map((member) => (
-              <li
-                key={member.id}
-                className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-              >
-                <h3 className="mb-2 text-sm font-semibold">{member.displayName}</h3>
+              <li key={member.id} className="rounded-xl border border-line p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                  <Avatar name={member.displayName} />
+                  <span className="min-w-0 truncate">{member.displayName}</span>
+                </h3>
                 <OutcomeBody
                   outcome={state.response.members.find((item) => item.targetId === member.id)}
                   refs={state.refs}
@@ -228,6 +229,6 @@ export function ActivitySummary({
           </ul>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

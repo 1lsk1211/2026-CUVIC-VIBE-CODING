@@ -23,24 +23,28 @@ describe("linkSummaryEvidence", () => {
     expect(linkSummaryEvidence(["I1", "C1", "R1", "P1"], refs, catalog, repo)).toEqual([
       {
         localId: "I1",
+        kind: "issues",
         url: "https://github.com/o/r/issues/3",
         label: "이슈 #3",
         title: "디자인 시안",
       },
       {
         localId: "C1",
+        kind: "commits",
         url: "https://github.com/o/r/commit/abcdef1234",
         label: "커밋 abcdef1",
         title: "로그인 화면",
       },
       {
         localId: "R1",
+        kind: "reviews",
         url: "https://github.com/o/r/pull/7#pullrequestreview-555",
         label: "리뷰 · PR #7",
         title: "로그인 기능",
       },
       {
         localId: "P1",
+        kind: "pullRequests",
         url: "https://github.com/o/r/pull/7",
         label: "PR #7",
         title: "로그인 기능",

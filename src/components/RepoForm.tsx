@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import type { AnalyzeErrorResponse, AnalyzeResponse } from "@/types/github";
 import { ContributionReport } from "./ContributionReport";
+import { Skeleton } from "./ui/Skeleton";
 
 function describeError(body: AnalyzeErrorResponse): string {
   if (!body.retryAt) return body.error;
@@ -43,7 +44,10 @@ export function RepoForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 shadow-md sm:flex-row"
+      >
         <label htmlFor="repo-url" className="sr-only">
           공개 GitHub 레포 URL
         </label>
@@ -54,21 +58,29 @@ export function RepoForm() {
           value={repoUrl}
           onChange={(event) => setRepoUrl(event.target.value)}
           placeholder="https://github.com/owner/repo"
-          className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-transparent px-4 py-2 dark:border-neutral-700"
+          className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
         />
         <button
           type="submit"
           disabled={loading}
-          className="rounded-lg bg-foreground px-5 py-2 font-medium text-background disabled:opacity-50"
+          className="h-12 rounded-xl bg-accent px-6 font-semibold text-white hover:bg-accent/90 disabled:opacity-50"
         >
           {loading ? "분석 중…" : "분석"}
         </button>
       </form>
 
       {loading && (
-        <p role="status" className="text-sm text-neutral-600 dark:text-neutral-400">
-          커밋별 파일 내역을 가져오고 있습니다. 커밋이 많으면 시간이 걸릴 수 있습니다.
-        </p>
+        <div className="flex flex-col gap-4">
+          <p role="status" className="text-sm text-muted">
+            커밋별 파일 내역을 가져오고 있습니다. 커밋이 많으면 시간이 걸릴 수 있습니다.
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} className="h-20" />
+            ))}
+          </div>
+          <Skeleton className="h-40" />
+        </div>
       )}
       {error && (
         <p role="alert" className="rounded-lg bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200">
