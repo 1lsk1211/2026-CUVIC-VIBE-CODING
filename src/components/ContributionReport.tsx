@@ -14,6 +14,7 @@ import type { AnalyzeResponse, RepoRef } from "@/types/github";
 import { ActivitySummary } from "./ActivitySummary";
 import { AuthorStatsTable } from "./AuthorStatsTable";
 import { EvidencePanel } from "./EvidencePanel";
+import { MeetingNotes } from "./MeetingNotes";
 import { RetroQuestions } from "./RetroQuestions";
 import {
   type CompareEntry,
@@ -170,6 +171,8 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
         </Card>
       ) : (
         <>
+          <MeetingNotes rows={rows} repo={result.repo} />
+
           {scores.length > 0 && (
             <ActivitySummary
               rows={rows}
