@@ -36,6 +36,27 @@ describe("extractJsonObject", () => {
 });
 
 describe("validateMeetingOutput", () => {
+  it("요약에 섞인 팀원 id만 지우고 다른 괄호는 남긴다", () => {
+    const result = validateMeetingOutput(
+      output({
+        items: [
+          {
+            kind: "action_item",
+            summary: "철수(u1)가 로그인 화면(초안)을 맡기로 했다.",
+            memberIds: ["u1"],
+            lines: [2],
+          },
+        ],
+      }),
+      members,
+      note,
+      lines,
+    );
+    expect(result.ok && result.meeting.items[0].summary).toBe(
+      "철수가 로그인 화면(초안)을 맡기로 했다.",
+    );
+  });
+
   it("근거 줄 번호에 원문을 붙인다", () => {
     const result = validateMeetingOutput(
       output({
