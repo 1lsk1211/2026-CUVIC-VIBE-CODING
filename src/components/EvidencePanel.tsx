@@ -2,11 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TruncatedScope } from "@/lib/analysis/analysis-scope";
-import type { TeamRow } from "@/lib/analysis/apply-team-mapping";
 import { type ResolvedEvidence, resolveEvidence } from "@/lib/analysis/resolve-evidence";
 import type { AxisScore, EvidenceKind, MemberScores } from "@/lib/analysis/score-axes";
-import type { EvidenceCatalog, RepoRef, ReviewState } from "@/types/github";
-import { describeRaw, describeShare, EVIDENCE_LABELS, formatNumber } from "./report-shared";
+import {
+  type ChartMember,
+  MEETING_AXIS_ID,
+  MEETING_METRICS,
+  type MeetingActivity,
+  type MeetingItemRef,
+  type MeetingRef,
+} from "@/lib/analysis/score-meetings";
+import type { AuthorEvidence, EvidenceCatalog, RepoRef, ReviewState } from "@/types/github";
+import {
+  describeRaw,
+  describeShare,
+  EVIDENCE_LABELS,
+  formatNumber,
+  MEETING_KIND_LABELS,
+} from "./report-shared";
 
 const PAGE_SIZE = 20;
 const ALL_KINDS: EvidenceKind[] = ["commits", "pullRequests", "reviews", "issues"];
@@ -17,6 +30,15 @@ const REVIEW_STATE_LABELS: Record<ReviewState, string> = {
   COMMENTED: "코멘트",
   DISMISSED: "철회됨",
 };
+
+/** 근거를 보여 줄 대상. GitHub 기록이 없는 팀원은 evidence가 null이다. */
+export interface EvidenceRow {
+  id: string;
+  displayName: string;
+  evidence: AuthorEvidence | null;
+  /** 회의록 분석 결과가 없으면 null이다. */
+  meeting: MeetingActivity | null;
+}
 
 interface ListItem {
   key: string;
@@ -124,35 +146,92 @@ function EvidenceSection({
   );
 }
 
+function MeetingSection({
+  label,
+  items,
+}: {
+  label: string;
+  items: readonly (MeetingRef | MeetingItemRef)[];
+}) {
+  return (
+    <div>
+      <h4 className="text-sm font-medium">
+        {label} ({formatNumber(items.length)}건)
+      </h4>
+      {items.length === 0 ? (
+        <p className="mt-1 text-sm text-muted">분석한 회의록에서 확인된 기록 없음</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-line text-sm">
+          {items.map((entry, index) => (
+            <li key={index} className="py-2">
+              <p className="flex flex-wrap gap-x-2 text-xs text-muted">
+                <span>{entry.date ?? "날짜 없음"}</span>
+                <span className="min-w-0 break-words">{entry.title}</span>
+                {"item" in entry && <span>{MEETING_KIND_LABELS[entry.item.kind]}</span>}
+              </p>
+              {"item" in entry && (
+                <>
+                  <p className="mt-0.5 leading-6">{entry.item.summary}</p>
+                  <ul className="mt-1 rounded-lg bg-surface-muted px-3 py-2 text-xs leading-5 text-muted">
+                    {entry.item.evidence.map((line) => (
+                      <li key={line.line} className="break-words">
+                        <span className="mr-2 font-medium">원문 {line.line}번째 줄</span>
+                        {line.text}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function RowEvidence({
   row,
+  member,
   axis,
+  axisId,
   catalog,
   repo,
   scopes,
 }: {
-  row: TeamRow;
+  row: EvidenceRow;
+  member: ChartMember | undefined;
+  /** 고른 GitHub 축. 전체 근거나 회의 축이면 null이다. */
   axis: AxisScore | null;
+  axisId: string | null;
   catalog: EvidenceCatalog;
   repo: RepoRef;
   scopes: readonly TruncatedScope[];
 }) {
-  const resolved = resolveEvidence(row.evidence, catalog, repo);
+  const chartAxis = member?.axes.find((item) => item.axisId === axisId);
+  const showGitHub = axisId !== MEETING_AXIS_ID;
+  const showMeeting = axisId === null || axisId === MEETING_AXIS_ID;
+  const resolved = row.evidence && resolveEvidence(row.evidence, catalog, repo);
   const kinds = axis?.evidenceKinds ?? ALL_KINDS;
 
   return (
     <div className="flex flex-col gap-3">
       <div>
         <h3 className="font-medium">
-          {row.displayName} · {axis ? `${axis.label} 근거` : "전체 근거"}
+          {row.displayName} · {chartAxis ? `${chartAxis.label} 근거` : "전체 근거"}
         </h3>
-        {axis && (
+        {chartAxis && chartAxis.raw.length > 0 && (
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {describeRaw(axis)} · {describeShare(axis)}
+            {describeRaw(chartAxis)} · {describeShare(chartAxis)}
           </p>
         )}
       </div>
-      {kinds.map((kind) => {
+      {showGitHub && !resolved && (
+        <p className="text-sm text-muted">
+          직접 추가한 팀원이라 연결된 GitHub 기록이 없습니다.
+        </p>
+      )}
+      {showGitHub && resolved && kinds.map((kind) => {
         // 변경 라인처럼 같은 목록을 근거로 쓰는 지표도 제목에 함께 밝힌다.
         const metricLabels = axis?.raw
           .filter((metric) => metric.evidence === kind)
@@ -167,6 +246,11 @@ function RowEvidence({
           />
         );
       })}
+      {showMeeting &&
+        row.meeting &&
+        MEETING_METRICS.map(({ key, label }) => (
+          <MeetingSection key={key} label={label} items={row.meeting?.[key] ?? []} />
+        ))}
     </div>
   );
 }
@@ -174,14 +258,16 @@ function RowEvidence({
 export function EvidencePanel({
   rows,
   axisId,
+  members,
   scores,
   catalog,
   repo,
   scopes,
   onClose,
 }: {
-  rows: readonly TeamRow[];
+  rows: readonly EvidenceRow[];
   axisId: string | null;
+  members: readonly ChartMember[];
   scores: readonly MemberScores[];
   catalog: EvidenceCatalog;
   repo: RepoRef;
@@ -196,7 +282,7 @@ export function EvidencePanel({
     panelRef.current?.scrollIntoView({ block: "nearest" });
   }, [selectionKey]);
 
-  const axisOf = (row: TeamRow) =>
+  const axisOf = (row: EvidenceRow) =>
     scores
       .find((member) => member.id === row.id)
       ?.axes.find((axis) => axis.axisId === axisId) ?? null;
@@ -222,7 +308,9 @@ export function EvidencePanel({
           <RowEvidence
             key={row.id}
             row={row}
+            member={members.find((member) => member.id === row.id)}
             axis={axisOf(row)}
+            axisId={axisId}
             catalog={catalog}
             repo={repo}
             scopes={scopes}

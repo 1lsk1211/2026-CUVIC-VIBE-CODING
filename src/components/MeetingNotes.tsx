@@ -1,6 +1,6 @@
 "use client";
 
-import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { TeamRow } from "@/lib/analysis/apply-team-mapping";
 import {
   MAX_NOTES,
@@ -21,28 +21,21 @@ import {
   setRowNames,
   toMeetingPerson,
 } from "@/lib/analysis/build-meeting-request";
+import type { MeetingAnalysis } from "@/lib/analysis/score-meetings";
 import type { AnalyzeErrorResponse, RepoRef } from "@/types/github";
 import type {
   MeetingItem,
-  MeetingItemKind,
   MeetingNoteInput,
   MeetingParseOutcome,
   MeetingParseResponse,
   ParsedMeeting,
 } from "@/types/meeting";
-import { describeApiError, formatNumber } from "./report-shared";
+import { describeApiError, formatNumber, MEETING_KIND_LABELS } from "./report-shared";
 import { Card } from "./ui/Card";
 import { Skeleton } from "./ui/Skeleton";
 
 /** 글자 수를 확인하기 전에 지나치게 큰 파일을 걸러낸다. */
 const MAX_FILE_BYTES = 1_000_000;
-
-const KIND_LABELS: Record<MeetingItemKind, string> = {
-  action_item: "할 일",
-  decision: "결정",
-  proposal: "제안",
-  report: "공유",
-};
 
 const INPUT_CLASS =
   "w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:opacity-50";
@@ -124,7 +117,7 @@ function ItemRow({
     <li className="rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-link">
-          {KIND_LABELS[item.kind]}
+          {MEETING_KIND_LABELS[item.kind]}
         </span>
         <span className="text-muted">
           {item.memberIds.length > 0
@@ -199,7 +192,16 @@ function MeetingResult({
 }
 
 /** 회의록을 입력받아 LLM으로 항목을 뽑고, 항목마다 원문 줄을 근거로 보여 준다. */
-export function MeetingNotes({ rows, repo }: { rows: readonly TeamRow[]; repo: RepoRef }) {
+export function MeetingNotes({
+  rows,
+  repo,
+  onAnalysisChange,
+}: {
+  rows: readonly TeamRow[];
+  repo: RepoRef;
+  /** 현재 입력과 일치하는 분석 결과를 알린다. 입력이 바뀌어 맞지 않으면 null이다. */
+  onAnalysisChange: (analysis: MeetingAnalysis | null) => void;
+}) {
   const [names, setNames] = useState<MeetingNames>(() => loadNames(repo));
   const [manualMembers, setManualMembers] = useState<ManualMember[]>(() =>
     loadManualMembers(repo),
@@ -225,6 +227,12 @@ export function MeetingNotes({ rows, repo }: { rows: readonly TeamRow[]; repo: R
   // 팀원 묶음도 결과에 영향을 주므로 행 id까지 함께 비교한다.
   const requestKey = JSON.stringify(bundle);
   const isStale = state.status === "done" && state.requestKey !== requestKey;
+  const currentResults = state.status === "done" && !isStale ? state.results : null;
+
+  useEffect(() => {
+    const hasMeeting = currentResults?.some((result) => result.status === "ok");
+    onAnalysisChange(currentResults && hasMeeting ? { people: members, results: currentResults } : null);
+  }, [currentResults, members, onAnalysisChange]);
 
   function updateNames(row: MeetingPerson, value: string) {
     const next = setRowNames(names, row, value);
@@ -349,8 +357,8 @@ export function MeetingNotes({ rows, repo }: { rows: readonly TeamRow[]; repo: R
       }
       description={
         <>
-          회의록에서 할 일·결정·제안·공유 내용을 뽑아 원문과 함께 보여 줍니다. 아직 차트와 표의
-          수치에는 반영되지 않습니다.
+          회의록에서 할 일·결정·제안·공유 내용을 뽑아 원문과 함께 보여 줍니다. 분석하면 아래
+          차트와 표에 회의 수치가 추가됩니다. 활동 요약과 회고 질문에는 아직 반영되지 않습니다.
           <span className="block">
             분석을 누르면 회의록과 아래 이름이 이 서비스의 서버를 거쳐 외부 LLM(NOVA AI)으로
             전송됩니다. 이 서비스는 회의록을 저장하지 않으므로 새로고침하면 다시 입력해야 합니다.
@@ -487,6 +495,11 @@ export function MeetingNotes({ rows, repo }: { rows: readonly TeamRow[]; repo: R
             />
           </div>
           {fileMessage && <p className="text-sm text-muted">{fileMessage}</p>}
+          {bundle.duplicateTitles.length > 0 && (
+            <p className="text-sm text-muted">
+              내용이 같은 회의록은 한 번만 분석합니다: {bundle.duplicateTitles.join(", ")}
+            </p>
+          )}
           {problem && <p className="text-sm text-muted">{problem}</p>}
         </fieldset>
 
@@ -501,8 +514,8 @@ export function MeetingNotes({ rows, repo }: { rows: readonly TeamRow[]; repo: R
           )}
           {isStale && (
             <p className={NOTICE_CLASS}>
-              회의록이나 이름, 팀원 묶음이 바뀌었습니다. 아래는 바뀌기 전의 분석 결과이니 다시 분석해
-              주세요.
+              회의록이나 이름, 팀원 묶음이 바뀌었습니다. 아래는 바뀌기 전의 분석 결과이고,
+              다시 분석할 때까지 차트와 표에서 회의 수치를 뺍니다.
             </p>
           )}
           {state.status === "error" && (

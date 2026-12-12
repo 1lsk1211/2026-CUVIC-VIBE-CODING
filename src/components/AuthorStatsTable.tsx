@@ -7,9 +7,21 @@ import {
   type TeamMapping,
   type TeamRow,
 } from "@/lib/analysis/apply-team-mapping";
+import {
+  type ChartMember,
+  MEETING_METRICS,
+  type MeetingActivity,
+} from "@/lib/analysis/score-meetings";
 import { formatNumber as format } from "./report-shared";
 
 const NUMERIC_COLUMNS = ["커밋 수", "추가", "삭제", "변경 라인", "PR", "리뷰", "이슈"];
+
+const EMPTY_CELL = (
+  <>
+    <span aria-hidden="true">–</span>
+    <span className="sr-only">해당 없음</span>
+  </>
+);
 
 const KIND_BADGES = { ai: "AI", bot: "BOT" };
 
@@ -17,12 +29,18 @@ const LINK_BUTTON = "text-blue-700 underline underline-offset-2 dark:text-blue-4
 
 export function AuthorStatsTable({
   rows,
+  manualMembers,
+  meetingActivity,
   mapping,
   onMappingChange,
   selectedRowId,
   onSelectRow,
 }: {
   rows: readonly TeamRow[];
+  /** GitHub 기록 없이 직접 추가한 팀원 */
+  manualMembers: readonly Pick<ChartMember, "id" | "displayName">[];
+  /** 회의록 분석 결과가 있을 때만 회의 열을 보여 준다. */
+  meetingActivity: ReadonlyMap<string, MeetingActivity> | null;
   mapping: TeamMapping;
   onMappingChange: (next: TeamMapping) => void;
   selectedRowId: string | null;
@@ -32,6 +50,10 @@ export function AuthorStatsTable({
 
   const members = rows.filter((row) => row.kind === "member");
   const others = rows.filter((row) => row.kind !== "member");
+  const columns = [
+    ...NUMERIC_COLUMNS,
+    ...(meetingActivity ? MEETING_METRICS.map((metric) => metric.label) : []),
+  ];
   const selectableIds = new Set(members.map((row) => row.id));
   const selected = [...selectedIds].filter((id) => selectableIds.has(id));
 
@@ -44,6 +66,33 @@ export function AuthorStatsTable({
     const next = new Set(selectedIds);
     if (!next.delete(id)) next.add(id);
     setSelectedIds(next);
+  }
+
+  function renderName(id: string, displayName: string) {
+    return (
+      <button
+        type="button"
+        aria-pressed={selectedRowId === id}
+        aria-label={`${displayName} 전체 근거 보기`}
+        onClick={() => onSelectRow(id)}
+        className={`rounded px-1 text-left hover:underline ${
+          selectedRowId === id ? "bg-neutral-100 dark:bg-neutral-800" : ""
+        }`}
+      >
+        {displayName}
+      </button>
+    );
+  }
+
+  function renderMeetingCells(id: string) {
+    if (!meetingActivity) return null;
+    // AI·BOT은 회의록과 연결하지 않으므로 0이 아니라 해당 없음으로 표시한다.
+    const activity = meetingActivity.get(id);
+    return MEETING_METRICS.map(({ key }) => (
+      <td key={key} className="px-4 py-3 text-right tabular-nums">
+        {activity ? format(activity[key].length) : EMPTY_CELL}
+      </td>
+    ));
   }
 
   function renderRow(row: TeamRow) {
@@ -59,17 +108,7 @@ export function AuthorStatsTable({
                 onChange={() => toggleSelected(row.id)}
               />
             )}
-            <button
-              type="button"
-              aria-pressed={selectedRowId === row.id}
-              aria-label={`${row.displayName} 전체 근거 보기`}
-              onClick={() => onSelectRow(row.id)}
-              className={`rounded px-1 text-left hover:underline ${
-                selectedRowId === row.id ? "bg-neutral-100 dark:bg-neutral-800" : ""
-              }`}
-            >
-              {row.displayName}
-            </button>
+            {renderName(row.id, row.displayName)}
             {row.kind !== "member" && (
               <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-xs font-medium dark:bg-neutral-800">
                 {KIND_BADGES[row.kind]}
@@ -111,6 +150,7 @@ export function AuthorStatsTable({
         <td className="px-4 py-3 text-right tabular-nums">{format(row.pullRequests)}</td>
         <td className="px-4 py-3 text-right tabular-nums">{format(row.reviews)}</td>
         <td className="px-4 py-3 text-right tabular-nums">{format(row.issues)}</td>
+        {renderMeetingCells(row.id)}
       </tr>
     );
   }
@@ -144,7 +184,7 @@ export function AuthorStatsTable({
               <th scope="col" className="px-4 py-3 font-medium">
                 작성자
               </th>
-              {NUMERIC_COLUMNS.map((column) => (
+              {columns.map((column) => (
                 <th
                   key={column}
                   scope="col"
@@ -157,11 +197,27 @@ export function AuthorStatsTable({
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {members.map(renderRow)}
+            {manualMembers.map((member) => (
+              <tr key={member.id}>
+                <th scope="row" className="min-w-56 px-4 py-3 font-normal">
+                  <div className="flex items-center gap-2">
+                    {renderName(member.id, member.displayName)}
+                    <span className="text-xs text-neutral-500">직접 추가 · GitHub 기록 없음</span>
+                  </div>
+                </th>
+                {NUMERIC_COLUMNS.map((column) => (
+                  <td key={column} className="px-4 py-3 text-right">
+                    {EMPTY_CELL}
+                  </td>
+                ))}
+                {renderMeetingCells(member.id)}
+              </tr>
+            ))}
             {others.length > 0 && (
               <tr className="bg-neutral-50 dark:bg-neutral-900/50">
                 <th
                   scope="colgroup"
-                  colSpan={NUMERIC_COLUMNS.length + 1}
+                  colSpan={columns.length + 1}
                   className="px-4 py-2 text-xs font-medium text-neutral-600 dark:text-neutral-400"
                 >
                   AI·BOT (차트 비교 제외)
@@ -176,6 +232,7 @@ export function AuthorStatsTable({
       <p className="text-xs text-neutral-500">
         이 수치는 대화를 위한 활동 근거이며, 기여도를 판정하지 않습니다. 이름만 같은 작성자는
         자동으로 합치지 않습니다. 본인 PR에 남긴 리뷰는 리뷰 수에 포함하지 않습니다.
+        {meetingActivity && " 회의 수치는 LLM이 회의록에서 추출한 항목 기준입니다."}
       </p>
     </section>
   );

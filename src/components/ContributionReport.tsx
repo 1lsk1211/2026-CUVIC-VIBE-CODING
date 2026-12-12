@@ -8,12 +8,20 @@ import {
   parseTeamMapping,
   type TeamMapping,
 } from "@/lib/analysis/apply-team-mapping";
+import { isManualId } from "@/lib/analysis/build-meeting-request";
 import { scoreTeamRows } from "@/lib/analysis/score-axes";
+import {
+  addMeetingAxis,
+  type ChartMember,
+  collectMeetingActivity,
+  MEETING_AXIS_ID,
+  type MeetingAnalysis,
+} from "@/lib/analysis/score-meetings";
 import { sumMemberMetrics } from "@/lib/analysis/team-totals";
 import type { AnalyzeResponse, RepoRef } from "@/types/github";
 import { ActivitySummary } from "./ActivitySummary";
 import { AuthorStatsTable } from "./AuthorStatsTable";
-import { EvidencePanel } from "./EvidencePanel";
+import { EvidencePanel, type EvidenceRow } from "./EvidencePanel";
 import { MeetingNotes } from "./MeetingNotes";
 import { RetroQuestions } from "./RetroQuestions";
 import {
@@ -65,22 +73,61 @@ function describeTruncation(scopes: readonly TruncatedScope[]): string {
   return `분석 범위 한도로 일부만 포함했습니다: ${parts.join(", ")}. 차트와 근거 모두 이 범위를 기준으로 합니다.`;
 }
 
+/** 회의 축의 출처와 축마다 다른 기준 인원을 설명한다. */
+function describeMeetingAxis(
+  { results }: MeetingAnalysis,
+  githubCount: number,
+  totalCount: number,
+): string[] {
+  const parsed = results.filter((result) => result.status === "ok").length;
+  const source = `회의 축은 LLM이 회의록 ${formatNumber(results.length)}개 중 ${formatNumber(parsed)}개에서 추출한 항목 기준이며, 회의록을 자세히 쓸수록 건수가 많아질 수 있습니다.`;
+  if (githubCount === totalCount) return [source];
+  return [
+    source,
+    `회의 축은 직접 추가한 팀원을 포함한 ${formatNumber(totalCount)}명, 나머지 축은 GitHub 기록이 있는 ${formatNumber(githubCount)}명으로 나눈 몫을 기준으로 합니다.`,
+  ];
+}
+
 export function ContributionReport({ result }: { result: AnalyzeResponse }) {
   const { activity } = result;
   // 이 컴포넌트는 분석 결과를 받은 뒤 브라우저에서만 렌더링된다.
   const [mapping, setMapping] = useState<TeamMapping>(() => loadMapping(result.repo));
   const [compare, setCompare] = useState<readonly CompareEntry[]>([]);
   const [selection, setSelection] = useState<EvidenceSelection | null>(null);
+  const [meeting, setMeeting] = useState<MeetingAnalysis | null>(null);
 
   const rows = useMemo(() => applyTeamMapping(result.authors, mapping), [result.authors, mapping]);
   const scores = useMemo(() => scoreTeamRows(rows), [rows]);
   const totals = useMemo(() => sumMemberMetrics(rows), [rows]);
   const scopes = useMemo(() => getTruncatedScopes(result), [result]);
 
+  const meetingActivity = useMemo(() => meeting && collectMeetingActivity(meeting), [meeting]);
+  const chartMembers = useMemo<ChartMember[]>(
+    () =>
+      meeting && meetingActivity ? addMeetingAxis(scores, meeting.people, meetingActivity) : scores,
+    [scores, meeting, meetingActivity],
+  );
+  const manualMembers = chartMembers.filter((member) => isManualId(member.id));
+  const chartNotes = meeting
+    ? describeMeetingAxis(meeting, scores.length, chartMembers.length)
+    : [];
+  const evidenceRows: EvidenceRow[] = [...rows, ...manualMembers].map((row) => ({
+    id: row.id,
+    displayName: row.displayName,
+    evidence: "evidence" in row ? row.evidence : null,
+    meeting: meetingActivity?.get(row.id) ?? null,
+  }));
+
   // 묶기로 사라진 행은 선택에서 자동으로 빠진다.
-  const activeCompare = compare.filter((entry) => scores.some((member) => member.id === entry.id));
-  const selectedRows = selection ? rows.filter((row) => selection.rowIds.includes(row.id)) : [];
-  const activeSelection = selectedRows.length > 0 ? selection : null;
+  const activeCompare = compare.filter((entry) =>
+    chartMembers.some((member) => member.id === entry.id),
+  );
+  const selectedRows = selection
+    ? evidenceRows.filter((row) => selection.rowIds.includes(row.id))
+    : [];
+  // 회의록 입력이 바뀌어 회의 축이 사라지면 그 근거도 닫는다.
+  const isAxisGone = selection?.axisId === MEETING_AXIS_ID && !meeting;
+  const activeSelection = selectedRows.length > 0 && !isAxisGone ? selection : null;
 
   function updateMapping(next: TeamMapping) {
     setMapping(next);
@@ -161,7 +208,10 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
               작성자별 수치에 포함되지 않았습니다.
             </p>
           )}
-          <p>GitHub에 기록된 활동만 반영합니다. 회의, 설계 논의 등은 아직 포함되지 않습니다.</p>
+          <p>
+            위 합계는 GitHub에 기록된 활동만 반영합니다. 회의록을 분석하면 차트와 표에서 회의 수치를
+            함께 볼 수 있습니다.
+          </p>
         </div>
       </div>
 
@@ -171,7 +221,7 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
         </Card>
       ) : (
         <>
-          <MeetingNotes rows={rows} repo={result.repo} />
+          <MeetingNotes rows={rows} repo={result.repo} onAnalysisChange={setMeeting} />
 
           {scores.length > 0 && (
             <ActivitySummary
@@ -195,11 +245,12 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
           )}
 
           <Card title="팀원별 활동" titleId="member-activity-heading">
-            {scores.length === 0 ? (
+            {chartMembers.length === 0 ? (
               <p className="text-sm text-muted">차트로 비교할 팀원 활동이 없습니다.</p>
             ) : (
               <RadarCards
-                members={scores}
+                members={chartMembers}
+                notes={chartNotes}
                 compare={activeCompare}
                 selection={activeSelection}
                 onToggleCompare={toggleCompare}
@@ -213,6 +264,7 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
             <EvidencePanel
               rows={selectedRows}
               axisId={activeSelection.axisId}
+              members={chartMembers}
               scores={scores}
               catalog={result.evidenceCatalog}
               repo={result.repo}
@@ -223,6 +275,8 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
 
           <AuthorStatsTable
             rows={rows}
+            manualMembers={manualMembers}
+            meetingActivity={meetingActivity}
             mapping={mapping}
             onMappingChange={updateMapping}
             selectedRowId={
