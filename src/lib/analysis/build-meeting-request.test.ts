@@ -78,6 +78,17 @@ describe("buildMeetingRequest", () => {
   });
 });
 
+describe("중복 회의록", () => {
+  it("공백만 다른 같은 내용은 하나만 보내고 뺀 제목을 알린다", () => {
+    const { request, duplicateTitles } = buildMeetingRequest([kim], {}, [
+      note({ id: "n1", title: "원본" }),
+      note({ id: "n2", title: "사본", text: " 민수:  로그인 담당\n" }),
+    ]);
+    expect(request.notes.map((item) => item.id)).toEqual(["n1"]);
+    expect(duplicateTitles).toEqual(["사본"]);
+  });
+});
+
 describe("회의록에 적힌 이름", () => {
   it("묶인 작성자들의 이름을 합쳐 보여 주고, 바꾸면 대표 id에만 저장한다", () => {
     const names = { "login:minsu": "민수", "email:kim@example.com": "김민수", other: "이서연" };

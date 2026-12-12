@@ -34,6 +34,8 @@ export interface MeetingRequestBundle {
   request: MeetingRequest;
   /** 요청에 쓴 임시 id → 팀원 행 id. 브라우저에만 둔다. */
   rowIds: Record<string, string>;
+  /** 앞의 회의록과 내용이 같아 뺀 회의록 제목 */
+  duplicateTitles: string[];
 }
 
 const namesSchema = z.record(z.string(), z.string());
@@ -125,7 +127,7 @@ function toNames(row: MeetingPerson, names: MeetingNames): string[] {
 
 /**
  * 회의록 분석 요청을 만든다. 팀원 행 id에는 이메일이 들어 있을 수 있어 임시 id로 바꿔 보낸다.
- * AI·BOT 행과 내용이 빈 회의록은 제외한다.
+ * AI·BOT 행과 내용이 빈 회의록은 제외한다. 내용이 같은 회의록은 두 번 세지 않도록 하나만 보낸다.
  */
 export function buildMeetingRequest(
   rows: readonly MeetingPerson[],
@@ -136,21 +138,27 @@ export function buildMeetingRequest(
     .filter((row) => row.kind === "member")
     .map((row, index) => ({ id: `m${index + 1}`, rowId: row.id, names: toNames(row, names) }));
 
+  const seen = new Set<string>();
+  const uniqueNotes: MeetingNoteInput[] = [];
+  const duplicateTitles: string[] = [];
+  notes.forEach((note, index) => {
+    const key = note.text.replace(/\s+/g, " ").trim();
+    if (key.length === 0) return;
+    const title = (note.title.trim() || `회의록 ${index + 1}`).slice(0, MAX_TITLE_LENGTH);
+    if (seen.has(key)) {
+      duplicateTitles.push(title);
+      return;
+    }
+    seen.add(key);
+    uniqueNotes.push({ id: note.id, title, text: note.text });
+  });
+
   return {
     request: {
       members: members.map((member) => ({ id: member.id, names: member.names })),
-      notes: notes.flatMap((note, index) =>
-        note.text.trim().length > 0
-          ? [
-              {
-                id: note.id,
-                title: (note.title.trim() || `회의록 ${index + 1}`).slice(0, MAX_TITLE_LENGTH),
-                text: note.text,
-              },
-            ]
-          : [],
-      ),
+      notes: uniqueNotes,
     },
+    duplicateTitles,
     rowIds: Object.fromEntries(members.map((member) => [member.id, member.rowId])),
   };
 }

@@ -1,4 +1,6 @@
-import type { AxisScore, EvidenceKind } from "@/lib/analysis/score-axes";
+import type { EvidenceKind } from "@/lib/analysis/score-axes";
+import type { ChartAxis } from "@/lib/analysis/score-meetings";
+import type { MeetingItemKind } from "@/types/meeting";
 
 export const MAX_COMPARE = 3;
 
@@ -7,6 +9,13 @@ export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
   pullRequests: "PR",
   reviews: "리뷰",
   issues: "이슈",
+};
+
+export const MEETING_KIND_LABELS: Record<MeetingItemKind, string> = {
+  action_item: "할 일",
+  decision: "결정",
+  proposal: "제안",
+  report: "공유",
 };
 
 /** 겹쳐 보기에 고른 팀원. 색 슬롯은 다른 팀원을 해제해도 바뀌지 않는다. */
@@ -30,12 +39,13 @@ export function seriesColor(slot: number): string {
 }
 
 /** 수치를 평가하는 표현 없이 비중만 서술한다. */
-export function describeShare({ raw, share }: AxisScore): string {
+export function describeShare({ raw, share }: ChartAxis): string {
+  if (raw.length === 0) return "GitHub 기록 없음";
   if (raw.every((metric) => metric.value === 0)) return "수집 범위에서 확인된 기록 없음";
   return share === 0 ? "팀 내 비중 1% 미만" : `팀 내 비중 ${share}%`;
 }
 
-export function describeRaw({ raw }: AxisScore): string {
+export function describeRaw({ raw }: ChartAxis): string {
   return raw.map((metric) => `${metric.label} ${formatNumber(metric.value)}`).join(" · ");
 }
 

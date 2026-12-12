@@ -10,7 +10,8 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
-import { EVEN_SHARE_SCORE, type MemberScores } from "@/lib/analysis/score-axes";
+import { EVEN_SHARE_SCORE } from "@/lib/analysis/score-axes";
+import type { ChartMember } from "@/lib/analysis/score-meetings";
 import {
   type CompareEntry,
   describeRaw,
@@ -26,7 +27,7 @@ const NEUTRAL_COLOR = "var(--chart-neutral)";
 const BUTTON_ACTIVE = "bg-neutral-100 dark:bg-neutral-800";
 
 interface ChartSeries {
-  member: MemberScores;
+  member: ChartMember;
   color: string;
 }
 
@@ -53,7 +54,8 @@ function AxisTooltip({
             )}
             <span className="font-medium">{series.length > 1 ? member.displayName : axis.label}</span>
             <span className="text-neutral-600 dark:text-neutral-400">
-              {describeShare(axis)} ({describeRaw(axis)})
+              {describeShare(axis)}
+              {axis.raw.length > 0 && ` (${describeRaw(axis)})`}
             </span>
           </p>
         );
@@ -195,13 +197,16 @@ function OverlayChart({
 
 export function RadarCards({
   members,
+  notes,
   compare,
   selection,
   onToggleCompare,
   onSelectMember,
   onSelectAxis,
 }: {
-  members: readonly MemberScores[];
+  members: readonly ChartMember[];
+  /** 축마다 기준 인원이 다를 때처럼 차트 위에 덧붙일 설명 */
+  notes: readonly string[];
   compare: readonly CompareEntry[];
   selection: EvidenceSelection | null;
   onToggleCompare: (id: string) => void;
@@ -225,6 +230,9 @@ export function RadarCards({
           <p key={axis.axisId}>
             {axis.label} 축은 {axis.raw.map((metric) => metric.label).join(", ")} 비중의 평균입니다.
           </p>
+        ))}
+        {notes.map((note) => (
+          <p key={note}>{note}</p>
         ))}
         <p role="status">
           겹쳐 보기 {compare.length}/{MAX_COMPARE}명
