@@ -74,6 +74,38 @@ export interface MemberScores {
 }
 
 /**
+ * 한 축의 비중과 점수를 팀원별로 계산한다. 비중은 지표별 팀 내 비중의 가중 평균이고,
+ * 점수는 팀원 수로 똑같이 나눈 몫이 50이 되도록 맞춘 값이다.
+ * @param values 팀원별 지표 값. 안쪽 배열의 순서는 weights와 같다.
+ */
+export function scoreShares(
+  values: readonly (readonly number[])[],
+  weights: readonly number[],
+): { score: number; share: number }[] {
+  // 팀 전체가 0인 지표는 나눌 수 없으므로 빼고 남은 지표끼리 평균을 낸다.
+  const metrics = weights.flatMap((weight, index) => {
+    const total = values.reduce((sum, member) => sum + member[index], 0);
+    return total > 0 && weight > 0 ? [{ index, weight, total }] : [];
+  });
+  const totalWeight = metrics.reduce((sum, metric) => sum + metric.weight, 0);
+
+  return values.map((member) => {
+    const ratio =
+      totalWeight === 0
+        ? 0
+        : metrics.reduce(
+            (sum, { index, weight, total }) => sum + (weight * member[index]) / total,
+            0,
+          ) / totalWeight;
+    const share = ratio * 100;
+    return {
+      score: Math.round(Math.min((share * values.length * EVEN_SHARE_SCORE) / 100, 100)),
+      share: Math.round(share),
+    };
+  });
+}
+
+/**
  * 팀원별 축 점수를 계산한다. AI와 BOT은 인원수와 합계에 넣지 않는다.
  * 순위처럼 보이지 않도록 입력 순서를 유지하고 종합 점수는 만들지 않는다.
  */
@@ -82,42 +114,27 @@ export function scoreTeamRows(
   axes: readonly ScoreAxis[] = SCORE_AXES,
 ): MemberScores[] {
   const members = rows.filter((row) => row.kind === "member");
+  const axisShares = axes.map((axis) =>
+    scoreShares(
+      members.map((member) => axis.metrics.map((metric) => member[metric.key])),
+      axis.metrics.map((metric) => metric.weight),
+    ),
+  );
 
-  const axisShares = axes.map((axis) => {
-    // 팀 전체가 0인 지표는 나눌 수 없으므로 빼고 남은 지표끼리 평균을 낸다.
-    const metrics = axis.metrics.flatMap((metric) => {
-      const total = members.reduce((sum, member) => sum + member[metric.key], 0);
-      return total > 0 && metric.weight > 0 ? [{ ...metric, total }] : [];
-    });
-    const totalWeight = metrics.reduce((sum, metric) => sum + metric.weight, 0);
-
-    return (member: TeamRow) =>
-      totalWeight === 0
-        ? 0
-        : metrics.reduce(
-            (sum, { key, weight, total }) => sum + (weight * member[key]) / total,
-            0,
-          ) / totalWeight;
-  });
-
-  return members.map((member) => ({
+  return members.map((member, memberIndex) => ({
     id: member.id,
     displayName: member.displayName,
-    axes: axes.map((axis, index) => {
-      const share = axisShares[index](member) * 100;
-      return {
-        axisId: axis.id,
-        label: axis.label,
-        score: Math.round(Math.min((share * members.length * EVEN_SHARE_SCORE) / 100, 100)),
-        share: Math.round(share),
-        raw: axis.metrics.map(({ key, label, evidence }) => ({
-          key,
-          label,
-          value: member[key],
-          evidence,
-        })),
-        evidenceKinds: [...new Set(axis.metrics.map((metric) => metric.evidence))],
-      };
-    }),
+    axes: axes.map((axis, axisIndex) => ({
+      axisId: axis.id,
+      label: axis.label,
+      ...axisShares[axisIndex][memberIndex],
+      raw: axis.metrics.map(({ key, label, evidence }) => ({
+        key,
+        label,
+        value: member[key],
+        evidence,
+      })),
+      evidenceKinds: [...new Set(axis.metrics.map((metric) => metric.evidence))],
+    })),
   }));
 }
