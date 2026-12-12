@@ -43,6 +43,15 @@ export function extractJsonObject(text: string): unknown {
   }
 }
 
+/** "김민수(m1)"처럼 이름 뒤에 붙은 팀원 id를 지운다. 화면에는 의미 없는 값이다. */
+function removeMemberIds(summary: string, memberIds: ReadonlySet<string>): string {
+  return summary
+    .replace(/\s*\(([^()]*)\)/g, (match, inner: string) =>
+      memberIds.has(inner.replace(/^id:/, "").trim()) ? "" : match,
+    )
+    .trim();
+}
+
 /**
  * LLM 응답을 스키마로 검증하고, 팀원 id와 줄 번호가 입력에 실제로 있는지,
  * 요약의 숫자가 근거 줄에 있는지 확인한다. 하나라도 어긋나면 전체를 거부한다.
@@ -82,7 +91,7 @@ export function validateMeetingOutput(
 
   const items: MeetingItem[] = output.items.map((item) => ({
     kind: item.kind,
-    summary: item.summary.trim(),
+    summary: removeMemberIds(item.summary, memberIds),
     memberIds: [...new Set(item.memberIds)],
     evidence: [...new Set(item.lines)]
       .sort((a, b) => a - b)
