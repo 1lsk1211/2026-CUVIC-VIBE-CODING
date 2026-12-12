@@ -21,7 +21,7 @@ import {
   setRowNames,
   toMeetingPerson,
 } from "@/lib/analysis/build-meeting-request";
-import type { MeetingAnalysis } from "@/lib/analysis/score-meetings";
+import { type MeetingAnalysis, MEETING_KIND_LABELS } from "@/lib/analysis/score-meetings";
 import type { AnalyzeErrorResponse, RepoRef } from "@/types/github";
 import type {
   MeetingItem,
@@ -30,7 +30,7 @@ import type {
   MeetingParseResponse,
   ParsedMeeting,
 } from "@/types/meeting";
-import { describeApiError, formatNumber, MEETING_KIND_LABELS } from "./report-shared";
+import { describeApiError, formatNumber } from "./report-shared";
 import { Card } from "./ui/Card";
 import { Skeleton } from "./ui/Skeleton";
 
@@ -231,8 +231,15 @@ export function MeetingNotes({
 
   useEffect(() => {
     const hasMeeting = currentResults?.some((result) => result.status === "ok");
-    onAnalysisChange(currentResults && hasMeeting ? { people: members, results: currentResults } : null);
-  }, [currentResults, members, onAnalysisChange]);
+    if (!currentResults || !hasMeeting) {
+      onAnalysisChange(null);
+      return;
+    }
+    const namesByRow = Object.fromEntries(
+      bundle.request.members.map((member) => [bundle.rowIds[member.id], member.names]),
+    );
+    onAnalysisChange({ people: members, results: currentResults, names: namesByRow });
+  }, [currentResults, members, bundle, onAnalysisChange]);
 
   function updateNames(row: MeetingPerson, value: string) {
     const next = setRowNames(names, row, value);
@@ -358,7 +365,7 @@ export function MeetingNotes({
       description={
         <>
           회의록에서 할 일·결정·제안·공유 내용을 뽑아 원문과 함께 보여 줍니다. 분석하면 아래
-          차트와 표에 회의 수치가 추가됩니다. 활동 요약과 회고 질문에는 아직 반영되지 않습니다.
+          차트와 표에 회의 수치가 추가되고, 활동 요약과 회고 질문에도 회의 내용이 들어갑니다.
           <span className="block">
             분석을 누르면 회의록과 아래 이름이 이 서비스의 서버를 거쳐 외부 LLM(NOVA AI)으로
             전송됩니다. 이 서비스는 회의록을 저장하지 않으므로 새로고침하면 다시 입력해야 합니다.
@@ -515,7 +522,7 @@ export function MeetingNotes({
           {isStale && (
             <p className={NOTICE_CLASS}>
               회의록이나 이름, 팀원 묶음이 바뀌었습니다. 아래는 바뀌기 전의 분석 결과이고,
-              다시 분석할 때까지 차트와 표에서 회의 수치를 뺍니다.
+              다시 분석할 때까지 차트·표·요약·질문에서 회의 내용을 뺍니다.
             </p>
           )}
           {state.status === "error" && (

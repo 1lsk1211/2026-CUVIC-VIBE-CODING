@@ -1,6 +1,6 @@
 /** LLM에 보여 줄 근거 항목. localId만 주고 sha·URL은 주지 않는다 (CLAUDE.md 규칙 4). */
 export interface SummaryEvidenceInput {
-  /** 요청 안에서 유일한 ID. 예: C1(커밋), P1(PR), R1(리뷰), I1(이슈) */
+  /** 요청 안에서 유일한 ID. 예: C1(커밋), P1(PR), R1(리뷰), I1(이슈), M1(회의 항목) */
   localId: string;
   title: string;
   /** YYYY-MM-DD. 날짜를 모르면 null이다. */

@@ -44,6 +44,24 @@ describe("buildMemberSummaryPrompt", () => {
   });
 });
 
+describe("회의 근거", () => {
+  it("회의 항목이 있을 때만 별도 목록으로 앞에 두고 회의 블록을 요청한다", () => {
+    const evidence = [
+      ...member.evidence,
+      { localId: "M1", title: "회의 할 일: 설문 정리", date: null },
+    ];
+    for (const prompt of [
+      buildMemberSummaryPrompt({ ...member, evidence }, []),
+      buildTeamSummaryPrompt({ ...team, evidence }, []),
+    ]) {
+      expect(prompt).toContain("회의록 근거 목록 (근거 ID | 날짜 | 내용):\nM1 | 날짜 없음");
+      expect(prompt.indexOf("M1 |")).toBeLessThan(prompt.indexOf("C1 |"));
+      expect(prompt).toContain("첫 번째 블록은 회의록 근거");
+    }
+    expect(buildMemberSummaryPrompt(member, [])).not.toContain("회의록 근거");
+  });
+});
+
 describe("buildTeamSummaryPrompt", () => {
   it("팀원 수와 합계를 담고, 범위가 잘리지 않았으면 전체라고 적는다", () => {
     const prompt = buildTeamSummaryPrompt(team, []);

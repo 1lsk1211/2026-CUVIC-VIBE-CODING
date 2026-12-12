@@ -7,19 +7,14 @@ import type { AxisScore, EvidenceKind, MemberScores } from "@/lib/analysis/score
 import {
   type ChartMember,
   MEETING_AXIS_ID,
+  MEETING_KIND_LABELS,
   MEETING_METRICS,
   type MeetingActivity,
   type MeetingItemRef,
   type MeetingRef,
 } from "@/lib/analysis/score-meetings";
 import type { AuthorEvidence, EvidenceCatalog, RepoRef, ReviewState } from "@/types/github";
-import {
-  describeRaw,
-  describeShare,
-  EVIDENCE_LABELS,
-  formatNumber,
-  MEETING_KIND_LABELS,
-} from "./report-shared";
+import { describeRaw, describeShare, EVIDENCE_LABELS, formatNumber } from "./report-shared";
 
 const PAGE_SIZE = 20;
 const ALL_KINDS: EvidenceKind[] = ["commits", "pullRequests", "reviews", "issues"];

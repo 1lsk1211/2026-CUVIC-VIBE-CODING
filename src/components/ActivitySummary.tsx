@@ -5,13 +5,13 @@ import type { TruncatedScope } from "@/lib/analysis/analysis-scope";
 import type { TeamRow } from "@/lib/analysis/apply-team-mapping";
 import { buildSummaryInput, type SummaryEvidenceRef } from "@/lib/analysis/build-summary-input";
 import { linkSummaryEvidence } from "@/lib/analysis/link-summary-evidence";
-import type { MemberScores } from "@/lib/analysis/score-axes";
+import type { ChartMember, MeetingAnalysis } from "@/lib/analysis/score-meetings";
 import type { AnalyzeErrorResponse, EvidenceCatalog, RepoRef } from "@/types/github";
 import type { SummaryBlock, SummaryOutcome, SummaryResponse } from "@/types/summary";
 import { describeApiError } from "./report-shared";
 import { Avatar } from "./ui/Avatar";
 import { Card } from "./ui/Card";
-import { EvidenceChip } from "./ui/EvidenceChip";
+import { EvidenceChip, MeetingChip } from "./ui/EvidenceChip";
 import { Skeleton } from "./ui/Skeleton";
 
 type SummaryState =
@@ -27,15 +27,68 @@ type SummaryState =
 
 interface ActivitySummaryProps {
   rows: readonly TeamRow[];
-  scores: readonly MemberScores[];
+  /** 차트에 나오는 팀원. 직접 추가한 팀원도 들어 있다. */
+  members: readonly ChartMember[];
   catalog: EvidenceCatalog;
   scopes: readonly TruncatedScope[];
   repo: RepoRef;
-  /** 현재 팀원 묶음. 요약을 만든 뒤 바뀌면 요약을 다시 만들어야 한다. */
+  /** 회의록 분석 결과. 없으면 GitHub 활동만 요약한다. */
+  meeting: MeetingAnalysis | null;
+  /** 현재 팀원 묶음과 회의록 분석 결과. 요약을 만든 뒤 바뀌면 요약을 다시 만들어야 한다. */
   mappingKey: string;
 }
 
 const FAILED_MESSAGE = "요약을 만들지 못했습니다. 아래 차트와 표의 수치를 참고해 주세요.";
+
+function BlockEvidence({
+  links,
+}: {
+  links: ReturnType<typeof linkSummaryEvidence>;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = links.find((link) => link.kind === "meetings" && link.localId === openId);
+
+  return (
+    <>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {links.map((link) =>
+          link.kind === "meetings" ? (
+            <MeetingChip
+              key={link.localId}
+              label={link.label}
+              title={link.entry.item.summary}
+              expanded={openId === link.localId}
+              onToggle={() => setOpenId(openId === link.localId ? null : link.localId)}
+            />
+          ) : (
+            <EvidenceChip
+              key={link.localId}
+              kind={link.kind}
+              href={link.url}
+              label={link.label}
+              title={link.title}
+            />
+          ),
+        )}
+      </div>
+      {open?.kind === "meetings" && (
+        <div className="mt-2 rounded-lg bg-surface-muted px-3 py-2 text-xs leading-5 text-muted">
+          <p className="font-semibold">
+            {open.entry.title} · {open.entry.date ?? "날짜 없음"}
+          </p>
+          <ul>
+            {open.entry.item.evidence.map((line) => (
+              <li key={line.line} className="break-words">
+                <span className="mr-2 font-medium">원문 {line.line}번째 줄</span>
+                {line.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
 
 function Blocks({
   blocks,
@@ -54,17 +107,7 @@ function Blocks({
         <li key={index} className="rounded-xl border border-line bg-surface p-3">
           <h4 className="text-sm font-semibold">{block.topic}</h4>
           <p className="mt-1 text-sm leading-6">{block.text}</p>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {linkSummaryEvidence(block.evidence, refs, catalog, repo).map((link) => (
-              <EvidenceChip
-                key={link.localId}
-                kind={link.kind}
-                href={link.url}
-                label={link.label}
-                title={link.title}
-              />
-            ))}
-          </div>
+          <BlockEvidence links={linkSummaryEvidence(block.evidence, refs, catalog, repo)} />
         </li>
       ))}
     </ul>
@@ -84,7 +127,7 @@ function OutcomeBody({
 }) {
   if (!outcome) {
     return (
-      <p className="text-sm text-muted">수집 범위에서 확인된 기록이 없어 요약하지 않았습니다.</p>
+      <p className="text-sm text-muted">요약할 작업 내용이 기록에서 확인되지 않아 요약하지 않았습니다.</p>
     );
   }
   if (outcome.status === "failed") {
@@ -96,19 +139,19 @@ function OutcomeBody({
 /** 버튼을 누르면 팀·팀원별 활동 요약을 만든다. 수치는 계산하지 않고 이미 집계된 값을 넘긴다. */
 export function ActivitySummary({
   rows,
-  scores,
+  members,
   catalog,
   scopes,
   repo,
+  meeting,
   mappingKey,
 }: ActivitySummaryProps) {
   const [state, setState] = useState<SummaryState>({ status: "idle" });
   const bundle = useMemo(
-    () => buildSummaryInput(rows, scores, catalog, scopes),
-    [rows, scores, catalog, scopes],
+    () => buildSummaryInput(rows, members, catalog, scopes, meeting),
+    [rows, members, catalog, scopes, meeting],
   );
 
-  const members = rows.filter((row) => row.kind === "member");
   const isStale = state.status !== "idle" && state.mappingKey !== mappingKey;
   const loading = state.status === "loading" && !isStale;
 
@@ -167,7 +210,7 @@ export function ActivitySummary({
       }
       description={
         <>
-          LLM이 커밋·PR·이슈 제목을 바탕으로 작업 내용을 요약합니다. 수치는 위의 합계와 아래
+          LLM이 커밋·PR·이슈 제목{meeting && "과 회의록 항목"}을 바탕으로 작업 내용을 요약합니다. 수치는 위의 합계와 아래
           차트·표의 집계값을 참고하고, 근거 링크로 원문을 확인할 수 있습니다.
           {!hasEvidence && <span className="block">요약할 팀원 활동이 없습니다.</span>}
         </>
@@ -188,7 +231,7 @@ export function ActivitySummary({
         )}
         {isStale && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            팀원 묶음이 바뀌어 요약을 다시 만들어야 합니다.
+            팀원 묶음이나 회의록 분석 결과가 바뀌어 요약을 다시 만들어야 합니다.
           </p>
         )}
         {!isStale && state.status === "error" && (

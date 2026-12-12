@@ -71,6 +71,30 @@ describe("validateSummaryOutput", () => {
     expect(validateSummaryOutput(old, constraints)).toEqual({ ok: false, reason: "schema" });
   });
 
+  it("블록을 줄일 때 회의 블록이 모두 잘리면 하나를 남긴다", () => {
+    const meetingConstraints = { ...constraints, evidenceIds: new Set(["C1", "M1", "M2"]) };
+    const github = block({ text: "로그인 화면을 만들었다.", evidence: ["C1"] });
+    const meeting = (id: string) => block({ text: "설문 정리를 맡기로 했다.", evidence: [id] });
+    const idsOf = (text: string) => {
+      const result = validateSummaryOutput(text, meetingConstraints);
+      return result.ok && result.value.map((item) => item.evidence[0]);
+    };
+    expect(idsOf(output(github, github, github, meeting("M1"), meeting("M2")))).toEqual([
+      "C1",
+      "M1",
+    ]);
+    expect(idsOf(output(meeting("M1"), github, meeting("M2")))).toEqual(["M1", "C1"]);
+  });
+
+  it("한 블록의 근거가 많으면 거부하지 않고 앞 10개만 쓴다", () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `C${index + 1}`);
+    const result = validateSummaryOutput(
+      output(block({ text: "로그인 화면을 만들었다.", evidence: ids })),
+      { ...constraints, evidenceIds: new Set(ids) },
+    );
+    expect(result.ok && result.value[0].evidence).toEqual(ids.slice(0, 10));
+  });
+
   it("블록 수가 제한을 넘으면 앞 블록만 쓰고, 잘려 나간 블록은 검증하지 않는다", () => {
     const result = validateSummaryOutput(
       output(

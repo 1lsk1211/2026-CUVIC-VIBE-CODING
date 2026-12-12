@@ -1,4 +1,9 @@
-import type { MeetingItem, MeetingParseOutcome } from "@/types/meeting";
+import type {
+  MeetingItem,
+  MeetingItemKind,
+  MeetingParseOutcome,
+  ParsedMeeting,
+} from "@/types/meeting";
 import { isManualId, type MeetingPerson } from "./build-meeting-request";
 import { type AxisScore, type MemberScores, SCORE_AXES, scoreShares } from "./score-axes";
 
@@ -8,6 +13,20 @@ export const MEETING_AXIS_ID = "meeting";
 export interface MeetingAnalysis {
   people: readonly MeetingPerson[];
   results: readonly MeetingParseOutcome[];
+  /** 팀원 행 id → 회의록에 적힐 수 있는 이름. 요약·질문 입력에서 이름을 가릴 때 쓴다. */
+  names: Readonly<Record<string, readonly string[]>>;
+}
+
+export const MEETING_KIND_LABELS: Record<MeetingItemKind, string> = {
+  action_item: "할 일",
+  decision: "결정",
+  proposal: "제안",
+  report: "공유",
+};
+
+/** 분석에 성공한 회의록만 꺼낸다. */
+export function getParsedMeetings({ results }: Pick<MeetingAnalysis, "results">): ParsedMeeting[] {
+  return results.flatMap((result) => (result.status === "ok" ? [result.meeting] : []));
 }
 
 export interface MeetingRef {
@@ -57,8 +76,8 @@ function byNewest(a: MeetingRef, b: MeetingRef): number {
 export function collectMeetingActivity({
   people,
   results,
-}: MeetingAnalysis): Map<string, MeetingActivity> {
-  const meetings = results.flatMap((result) => (result.status === "ok" ? [result.meeting] : []));
+}: Pick<MeetingAnalysis, "people" | "results">): Map<string, MeetingActivity> {
+  const meetings = getParsedMeetings({ results });
 
   return new Map(
     people.map(({ id }) => {

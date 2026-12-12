@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { TruncatedScope } from "@/lib/analysis/analysis-scope";
 import type { TeamRow } from "@/lib/analysis/apply-team-mapping";
 import { buildRetroFacts } from "@/lib/analysis/build-retro-facts";
-import type { MemberScores } from "@/lib/analysis/score-axes";
+import type { ChartMember, MeetingAnalysis } from "@/lib/analysis/score-meetings";
 import type { AnalyzeErrorResponse, EvidenceCatalog } from "@/types/github";
 import type { RetroFact, RetroOutcome, RetroRequest, RetroResponse } from "@/types/retro";
 import { describeApiError } from "./report-shared";
@@ -20,10 +20,13 @@ type RetroState =
 
 interface RetroQuestionsProps {
   rows: readonly TeamRow[];
-  scores: readonly MemberScores[];
+  /** 차트에 나오는 팀원. 직접 추가한 팀원도 들어 있다. */
+  members: readonly ChartMember[];
   catalog: EvidenceCatalog;
   scopes: readonly TruncatedScope[];
-  /** 현재 팀원 묶음. 질문을 만든 뒤 바뀌면 질문을 다시 만들어야 한다. */
+  /** 회의록 분석 결과. 없으면 GitHub 활동만 바탕으로 한다. */
+  meeting: MeetingAnalysis | null;
+  /** 현재 팀원 묶음과 회의록 분석 결과. 질문을 만든 뒤 바뀌면 질문을 다시 만들어야 한다. */
   mappingKey: string;
 }
 
@@ -71,11 +74,18 @@ function Questions({
 }
 
 /** 버튼을 누르면 팀·팀원별 회고 질문을 만든다. 질문의 바탕이 되는 사실은 코드가 계산한다. */
-export function RetroQuestions({ rows, scores, catalog, scopes, mappingKey }: RetroQuestionsProps) {
+export function RetroQuestions({
+  rows,
+  members,
+  catalog,
+  scopes,
+  meeting,
+  mappingKey,
+}: RetroQuestionsProps) {
   const [state, setState] = useState<RetroState>({ status: "idle" });
   const request = useMemo(
-    () => buildRetroFacts(rows, scores, catalog, scopes),
-    [rows, scores, catalog, scopes],
+    () => buildRetroFacts(rows, members, catalog, scopes, meeting),
+    [rows, members, catalog, scopes, meeting],
   );
 
   const isStale = state.status !== "idle" && state.mappingKey !== mappingKey;
@@ -141,8 +151,9 @@ export function RetroQuestions({ rows, scores, catalog, scopes, mappingKey }: Re
       }
       description={
         <>
-          팀 회고 대화를 시작하기 위한 질문이며, 평가나 판정이 아닙니다. GitHub에 남은 기록만
-          바탕으로 하므로 회의·조사·발표 준비처럼 기록에 남지 않은 일은 반영되지 않습니다.
+          팀 회고 대화를 시작하기 위한 질문이며, 평가나 판정이 아닙니다.{" "}
+          {meeting ? "GitHub 기록과 분석한 회의록" : "GitHub에 남은 기록"}만 바탕으로 하므로
+          조사·발표 준비처럼 기록에 남지 않은 일은 반영되지 않습니다.
           {!hasMembers && <span className="block">질문을 만들 팀원 활동이 없습니다.</span>}
         </>
       }
@@ -162,7 +173,7 @@ export function RetroQuestions({ rows, scores, catalog, scopes, mappingKey }: Re
         )}
         {isStale && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            팀원 묶음이 바뀌어 질문을 다시 만들어야 합니다.
+            팀원 묶음이나 회의록 분석 결과가 바뀌어 질문을 다시 만들어야 합니다.
           </p>
         )}
         {!isStale && state.status === "error" && (
