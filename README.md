@@ -67,14 +67,26 @@ npm install
 npm run dev
 ```
 
-`.env.local` 파일에 다음 값을 설정합니다.
+`.env.example`을 `.env.local`로 복사하고 값을 채웁니다. 모두 서버 전용이므로 이름에 `NEXT_PUBLIC_`을 붙이지 않습니다.
 
-```
-GITHUB_TOKEN=               # GitHub Personal Access Token (서버 전용)
-LLM_API_KEY=                # LLM API 키 (서버 전용)
-SUPABASE_URL=               # 3단계부터 필요
-SUPABASE_SERVICE_ROLE_KEY=  # 3단계부터 필요 (서버 전용, 클라이언트 노출 금지)
-```
+| 이름 | 설명 |
+|---|---|
+| `GITHUB_TOKEN` | GitHub Personal Access Token. 공개 레포 읽기 권한이면 충분 |
+| `LLM_BASE_URL` | LLM API 주소 (Anthropic Messages 형식) |
+| `LLM_API_KEY` | LLM API 키 |
+| `LLM_MODEL` | LLM 모델 이름 |
+| `SUPABASE_URL` | 프로젝트 API 주소. `https://<project-ref>.supabase.co` 형태 |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase 서버용 키 |
+
+Supabase는 커밋 상세 캐시에만 쓰며, 설정하지 않아도 분석할 수 있습니다.
+쓰려면 SQL Editor에서 [`supabase/migrations`](supabase/migrations)의 SQL을 먼저 실행합니다.
+
+## 배포
+
+1. [Vercel](https://vercel.com/new)에서 이 레포를 가져옵니다.
+2. 위 환경 변수를 Vercel 프로젝트에 등록하고 배포합니다. 서버 위치는 `vercel.json`에서 서울(`icn1`)로 지정합니다.
+3. 주소를 공유하기 전에 Vercel 방화벽에서 `/api/`로 시작하는 요청을 IP당 10분에 30번으로 제한합니다.
+   로그인이 없어 주소를 아는 사람은 누구나 서버의 GitHub·LLM 사용량을 쓸 수 있기 때문입니다.
 
 ## 로드맵
 
