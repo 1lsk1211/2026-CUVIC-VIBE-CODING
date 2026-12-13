@@ -22,7 +22,7 @@ import {
   toMeetingPerson,
 } from "@/lib/analysis/build-meeting-request";
 import { type MeetingAnalysis, MEETING_KIND_LABELS } from "@/lib/analysis/score-meetings";
-import type { AnalyzeErrorResponse, RepoRef } from "@/types/github";
+import type { RepoRef } from "@/types/github";
 import type {
   MeetingItem,
   MeetingNoteInput,
@@ -333,7 +333,7 @@ export function MeetingNotes({
               titles,
               memberNames,
             }
-          : { status: "error", message: describeApiError(body as AnalyzeErrorResponse) },
+          : { status: "error", message: describeApiError(response.status, body) },
       );
     } catch {
       setState({

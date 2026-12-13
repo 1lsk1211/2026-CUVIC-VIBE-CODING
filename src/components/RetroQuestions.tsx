@@ -5,7 +5,7 @@ import type { TruncatedScope } from "@/lib/analysis/analysis-scope";
 import type { TeamRow } from "@/lib/analysis/apply-team-mapping";
 import { buildRetroFacts } from "@/lib/analysis/build-retro-facts";
 import type { ChartMember, MeetingAnalysis } from "@/lib/analysis/score-meetings";
-import type { AnalyzeErrorResponse, EvidenceCatalog } from "@/types/github";
+import type { EvidenceCatalog } from "@/types/github";
 import type { RetroFact, RetroOutcome, RetroRequest, RetroResponse } from "@/types/retro";
 import { describeApiError } from "./report-shared";
 import { Avatar } from "./ui/Avatar";
@@ -115,7 +115,7 @@ export function RetroQuestions({
           : {
               status: "error",
               mappingKey: requestedKey,
-              message: describeApiError(body as AnalyzeErrorResponse),
+              message: describeApiError(response.status, body),
             },
       );
     } catch {
