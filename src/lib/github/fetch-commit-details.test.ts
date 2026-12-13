@@ -99,4 +99,47 @@ describe("fetchCommitDetails", () => {
 
     expect(commit.files).toEqual([]);
   });
+
+  it("캐시에 없는 커밋만 요청하고 새로 받은 내역을 저장한다", async () => {
+    const cached = { path: "cached.ts", additions: 3, deletions: 4 };
+    const cache = {
+      read: vi.fn(async () => new Map([["old", [cached]]])),
+      write: vi.fn(async () => {}),
+    };
+    const request = vi.fn().mockResolvedValue({ data: { files: [apiFile("new.ts")] }, headers: {} });
+
+    const commits = await fetchCommitDetails(
+      { request } as never,
+      repo,
+      [summary("new"), summary("merge", 2), summary("old")],
+      cache,
+    );
+
+    expect(cache.read).toHaveBeenCalledWith(["new", "old"]);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(commits.map((commit) => commit.files.map((file) => file.path))).toEqual([
+      ["new.ts"],
+      [],
+      ["cached.ts"],
+    ]);
+    expect(cache.write).toHaveBeenCalledWith([
+      { sha: "new", files: [{ path: "new.ts", additions: 1, deletions: 2 }] },
+    ]);
+  });
+
+  it("중간에 실패해도 받은 내역은 저장하고 원래 오류를 던진다", async () => {
+    const cache = { read: vi.fn(async () => new Map()), write: vi.fn(async () => {}) };
+    const request = vi.fn(async (_route: string, { ref }: { ref: string }) => {
+      if (ref === "bad") {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        throw new Error("rate limit");
+      }
+      return { data: { files: [apiFile("a.ts")] }, headers: {} };
+    });
+
+    await expect(
+      fetchCommitDetails({ request } as never, repo, [summary("ok"), summary("bad")], cache),
+    ).rejects.toThrow("rate limit");
+    expect(cache.write).toHaveBeenCalledWith([expect.objectContaining({ sha: "ok" })]);
+  });
 });
