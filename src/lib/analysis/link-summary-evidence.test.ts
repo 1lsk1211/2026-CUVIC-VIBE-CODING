@@ -52,6 +52,23 @@ describe("linkSummaryEvidence", () => {
     ]);
   });
 
+  it("회의 근거는 URL 대신 원문 줄이 든 항목을 돌려준다", () => {
+    const entry = {
+      noteId: "n1",
+      title: "1차 회의",
+      date: null,
+      item: {
+        kind: "action_item" as const,
+        summary: "설문 정리",
+        memberIds: [],
+        evidence: [{ line: 3, text: "할 일: 설문 정리" }],
+      },
+    };
+    expect(
+      linkSummaryEvidence(["M1"], { M1: { kind: "meetings", entry } }, catalog, repo),
+    ).toEqual([{ localId: "M1", kind: "meetings", label: "회의 · 할 일", entry }]);
+  });
+
   it("대응표에 없는 localId는 건너뛴다", () => {
     expect(linkSummaryEvidence(["C9", "P1"], refs, catalog, repo).map((link) => link.localId)).toEqual(
       ["P1"],

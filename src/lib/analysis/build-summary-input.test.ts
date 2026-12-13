@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AuthorStats, EvidenceCatalog } from "@/types/github";
+import type { MeetingItemKind } from "@/types/meeting";
 import type { TeamRow } from "./apply-team-mapping";
+import { toMeetingPerson } from "./build-meeting-request";
 import { buildSummaryInput, MEMBER_EVIDENCE_LIMITS } from "./build-summary-input";
 import { scoreTeamRows } from "./score-axes";
+import { addMeetingAxis, collectMeetingActivity, type MeetingAnalysis } from "./score-meetings";
 
 const EMPTY_EVIDENCE = { commits: [], pullRequests: [], reviews: [], issues: [] };
 
@@ -61,6 +64,78 @@ const idle = row("idle");
 function build(rows: TeamRow[], scopes = []) {
   return buildSummaryInput(rows, scoreTeamRows(rows), catalog, scopes);
 }
+
+const item = (kind: MeetingItemKind, summary: string, ...memberIds: string[]) => ({
+  kind,
+  summary,
+  memberIds,
+  evidence: [{ line: 1, text: summary }],
+});
+
+const manual = toMeetingPerson({ id: "manual:p", name: "박지훈" });
+const meeting: MeetingAnalysis = {
+  people: [{ ...kim, aliases: [] }, manual],
+  names: { kim: ["민수", "김민수"], "manual:p": ["박지훈"] },
+  results: [
+    {
+      noteId: "n1",
+      status: "ok",
+      meeting: {
+        noteId: "n1",
+        title: "1차 회의",
+        date: "2026-03-10",
+        attendeeIds: ["kim", "manual:p"],
+        unmatchedNames: ["최교수"],
+        items: [
+          item("report", "박지훈이 설문 데이터 120건을 적재했다.", "manual:p"),
+          item("action_item", "김민수와 박지훈이 발표를 맡기로 했다.", "kim", "manual:p"),
+          item("decision", "최교수가 정한 날짜에 김민수가 발표한다."),
+          item("action_item", "최교수가 장소를 예약하기로 했다."),
+        ],
+      },
+    },
+    { noteId: "n2", status: "failed", error: "실패" },
+  ],
+};
+
+describe("buildSummaryInput: 회의록", () => {
+  const members = addMeetingAxis(scoreTeamRows([kim]), meeting.people, collectMeetingActivity(meeting));
+  const { request, refs } = buildSummaryInput([kim], members, catalog, [], meeting);
+
+  it("직접 추가한 팀원도 회의 항목을 근거로 요약 대상이 된다", () => {
+    expect(request.team.memberCount).toBe(2);
+    const added = request.members.find((member) => member.memberId === "manual:p")!;
+    expect(added.metrics).toEqual([
+      { label: "참석한 회의", value: 1 },
+      { label: "맡은 할 일", value: 1 },
+      { label: "제안·공유", value: 1 },
+    ]);
+    expect(added.evidence.map((entry) => entry.title)).toEqual([
+      "회의 할 일: 김민수와 이 팀원이 발표를 맡기로 했다.",
+      "회의 공유: 이 팀원이 설문 데이터 120건을 적재했다.",
+    ]);
+  });
+
+  it("팀 근거에는 결정을 더하고 이름을 가리며, 팀원과 연결되지 않은 할 일은 뺀다", () => {
+    const team = request.team.evidence.filter((entry) => entry.localId.startsWith("M"));
+    expect(team.map((entry) => entry.title)).toEqual([
+      "회의 공유: 팀원이 설문 데이터 120건을 적재했다.",
+      "회의 할 일: 팀원과 팀원이 발표를 맡기로 했다.",
+      "회의 결정: 팀원이 정한 날짜에 팀원이 발표한다.",
+    ]);
+  });
+
+  it("같은 회의 항목은 팀과 팀원 요약에서 같은 localId를 쓰고 원문을 찾을 수 있다", () => {
+    const shared = request.members.map(
+      (member) => member.evidence.find((entry) => entry.title.includes("발표를"))?.localId,
+    );
+    expect(new Set(shared).size).toBe(1);
+    expect(refs[shared[0]!]).toMatchObject({
+      kind: "meetings",
+      entry: { title: "1차 회의", item: { evidence: [{ line: 1 }] } },
+    });
+  });
+});
 
 describe("buildSummaryInput", () => {
   it("팀원 수치와 비중을 그대로 옮기고, 최신 근거부터 localId를 붙인다", () => {

@@ -1,6 +1,5 @@
 import type { EvidenceKind } from "@/lib/analysis/score-axes";
 import type { ChartAxis } from "@/lib/analysis/score-meetings";
-import type { MeetingItemKind } from "@/types/meeting";
 
 export const MAX_COMPARE = 3;
 
@@ -9,13 +8,6 @@ export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
   pullRequests: "PR",
   reviews: "리뷰",
   issues: "이슈",
-};
-
-export const MEETING_KIND_LABELS: Record<MeetingItemKind, string> = {
-  action_item: "할 일",
-  decision: "결정",
-  proposal: "제안",
-  report: "공유",
 };
 
 /** 겹쳐 보기에 고른 팀원. 색 슬롯은 다른 팀원을 해제해도 바뀌지 않는다. */

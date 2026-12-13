@@ -13,7 +13,7 @@ const metricSchema = z.object({
 const evidenceSchema = z
   .array(
     z.object({
-      localId: z.string().regex(/^[CPRI]\d{1,5}$/),
+      localId: z.string().regex(/^[CPRIM]\d{1,5}$/),
       title: z.string().max(200),
       date: z
         .string()

@@ -7,14 +7,24 @@ import type {
 } from "@/types/summary";
 import type { TruncatedScope } from "./analysis-scope";
 import type { TeamRow } from "./apply-team-mapping";
-import type { EvidenceKind, MemberScores } from "./score-axes";
+import { isManualId } from "./build-meeting-request";
+import { maskNames } from "./mask-names";
+import type { EvidenceKind } from "./score-axes";
+import {
+  type ChartMember,
+  collectMeetingActivity,
+  getParsedMeetings,
+  MEETING_KIND_LABELS,
+  MEETING_METRICS,
+  type MeetingAnalysis,
+  type MeetingItemRef,
+} from "./score-meetings";
 import { sumMemberMetrics } from "./team-totals";
 
-/** localId가 가리키는 실제 근거. URL은 이 값으로 코드가 만든다. */
-export interface SummaryEvidenceRef {
-  kind: EvidenceKind;
-  id: string | number;
-}
+/** localId가 가리키는 실제 근거. GitHub 근거는 URL을, 회의 근거는 원문 줄을 코드가 붙인다. */
+export type SummaryEvidenceRef =
+  | { kind: EvidenceKind; id: string | number }
+  | { kind: "meetings"; entry: MeetingItemRef };
 
 export interface SummaryInputBundle {
   request: SummaryRequest;
@@ -38,6 +48,9 @@ export const TEAM_EVIDENCE_LIMITS: Record<EvidenceKind, number> = {
   issues: 20,
 };
 
+export const MEMBER_MEETING_LIMIT = 15;
+export const TEAM_MEETING_LIMIT = 20;
+
 const KINDS: readonly EvidenceKind[] = ["commits", "pullRequests", "reviews", "issues"];
 const PREFIX: Record<EvidenceKind, string> = {
   commits: "C",
@@ -51,6 +64,7 @@ const KIND_LABELS: Record<TruncatedScope["kind"], string> = {
   issues: "이슈",
 };
 const TITLE_MAX_LENGTH = 120;
+const MEETING_TITLE_MAX_LENGTH = 200;
 
 interface Candidate {
   kind: EvidenceKind;
@@ -77,7 +91,7 @@ function toCandidates(row: TeamRow, kind: EvidenceKind, catalog: EvidenceCatalog
 }
 
 /** 최신순으로 정렬하고 날짜가 없는 항목은 뒤로 보낸다. */
-function newestFirst(items: Candidate[]): Candidate[] {
+function newestFirst<T extends { date: string | null }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => {
     if (a.date === b.date) return 0;
     if (a.date === null) return 1;
@@ -103,12 +117,15 @@ function toSummaryMetrics(rows: readonly TeamRow[]): SummaryMetric[] {
 /**
  * 요약 요청을 만든다. 수치는 모두 이미 집계된 값을 옮기기만 한다 (CLAUDE.md 규칙 2).
  * AI·BOT 행과 근거가 하나도 없는 팀원은 요약 대상에서 뺀다.
+ * 회의록 분석 결과가 있으면 회의 항목도 근거로 넣고, 직접 추가한 팀원도 요약 대상에 포함한다.
+ * 결정은 팀 전체의 것이라 팀 요약에만 넣는다.
  */
 export function buildSummaryInput(
   rows: readonly TeamRow[],
-  scores: readonly MemberScores[],
+  scores: readonly ChartMember[],
   catalog: EvidenceCatalog,
   scopes: readonly TruncatedScope[],
+  meeting: MeetingAnalysis | null = null,
 ): SummaryInputBundle {
   const refs: Record<string, SummaryEvidenceRef> = {};
   const localIdByKey = new Map<string, string>();
@@ -135,34 +152,96 @@ export function buildSummaryInput(
     };
   }
 
+  const meetingIds = new Map<MeetingItemRef["item"], string>();
+
+  function toMeetingInput(
+    entry: MeetingItemRef,
+    hiddenNames: readonly string[],
+    replacement: string,
+  ): SummaryEvidenceInput {
+    let localId = meetingIds.get(entry.item);
+    if (!localId) {
+      localId = `M${meetingIds.size + 1}`;
+      meetingIds.set(entry.item, localId);
+      refs[localId] = { kind: "meetings", entry };
+    }
+    const summary = maskNames(entry.item.summary, hiddenNames, replacement);
+    return {
+      localId,
+      title: `회의 ${MEETING_KIND_LABELS[entry.item.kind]}: ${summary}`.slice(
+        0,
+        MEETING_TITLE_MAX_LENGTH,
+      ),
+      date: entry.date,
+    };
+  }
+
+  const activity = meeting && collectMeetingActivity(meeting);
   const memberRows = rows.filter((row) => row.kind === "member");
   const sharesById = new Map(scores.map((member) => [member.id, member.axes]));
   const allCandidates: Candidate[] = [];
   const members: MemberSummaryInput[] = [];
 
-  for (const row of memberRows) {
-    const candidates = KINDS.flatMap((kind) => toCandidates(row, kind, catalog));
+  const manualMembers = (meeting?.people ?? []).filter((person) => isManualId(person.id));
+  const people = [
+    ...memberRows.map((row) => ({ id: row.id, displayName: row.displayName, row })),
+    ...manualMembers.map(({ id, displayName }) => ({ id, displayName, row: null })),
+  ];
+
+  for (const { id, displayName, row } of people) {
+    const candidates = row ? KINDS.flatMap((kind) => toCandidates(row, kind, catalog)) : [];
     allCandidates.push(...candidates);
-    if (candidates.length === 0) continue;
+    const record = activity?.get(id);
+    const meetingItems = newestFirst([
+      ...(record?.actionItems ?? []),
+      ...(record?.shared ?? []),
+    ]).slice(0, MEMBER_MEETING_LIMIT);
+    if (candidates.length === 0 && meetingItems.length === 0) continue;
 
     members.push({
-      memberId: row.id,
-      displayName: row.displayName,
-      metrics: toSummaryMetrics([row]),
+      memberId: id,
+      displayName,
+      metrics: [
+        ...(row ? toSummaryMetrics([row]) : []),
+        ...(record
+          ? MEETING_METRICS.map(({ key, label }) => ({ label, value: record[key].length }))
+          : []),
+      ],
       // 0%는 "1% 미만"과 구분되지 않아 넣지 않는다.
-      shares: (sharesById.get(row.id) ?? [])
+      shares: (sharesById.get(id) ?? [])
         .filter((axis) => axis.share > 0)
         .map((axis) => ({ label: axis.label, value: axis.share })),
-      evidence: pickRecent(candidates, MEMBER_EVIDENCE_LIMITS).map(toInput),
+      evidence: [
+        ...pickRecent(candidates, MEMBER_EVIDENCE_LIMITS).map(toInput),
+        // GitHub 이름과 회의록 이름이 다르면 다른 사람처럼 읽히므로 본인 이름을 바꿔 보낸다.
+        ...meetingItems.map((entry) => toMeetingInput(entry, meeting?.names[id] ?? [], "이 팀원")),
+      ],
     });
   }
+
+  // 팀 요약에는 이름을 쓰지 않으므로 회의 항목의 이름을 가려서 보낸다.
+  const parsedMeetings = meeting ? getParsedMeetings(meeting) : [];
+  const hiddenNames = [
+    ...Object.values(meeting?.names ?? {}).flat(),
+    ...parsedMeetings.flatMap((item) => item.unmatchedNames),
+  ];
+  const teamMeetingItems = newestFirst(
+    parsedMeetings.flatMap(({ noteId, title, date, items }) =>
+      items
+        .filter((item) => item.kind === "decision" || item.memberIds.length > 0)
+        .map((item) => ({ noteId, title, date, item })),
+    ),
+  ).slice(0, TEAM_MEETING_LIMIT);
 
   return {
     request: {
       team: {
-        memberCount: memberRows.length,
+        memberCount: people.length,
         totals: toSummaryMetrics(memberRows),
-        evidence: pickRecent(allCandidates, TEAM_EVIDENCE_LIMITS).map(toInput),
+        evidence: [
+          ...pickRecent(allCandidates, TEAM_EVIDENCE_LIMITS).map(toInput),
+          ...teamMeetingItems.map((entry) => toMeetingInput(entry, hiddenNames, "팀원")),
+        ],
       },
       members,
       scopes: scopes.map((scope) => ({

@@ -2,6 +2,7 @@ import type { AuthorEvidence, EvidenceCatalog, RepoRef } from "@/types/github";
 import type { SummaryEvidenceRef } from "./build-summary-input";
 import { resolveEvidence } from "./resolve-evidence";
 import type { EvidenceKind } from "./score-axes";
+import { MEETING_KIND_LABELS, type MeetingItemRef } from "./score-meetings";
 
 export interface SummaryLink {
   localId: string;
@@ -12,7 +13,16 @@ export interface SummaryLink {
   title: string;
 }
 
-function singleEvidence(ref: SummaryEvidenceRef): AuthorEvidence {
+/** 회의 근거. 열 수 있는 URL이 없어 화면에서 회의록 원문 줄을 펼쳐 보여 준다. */
+export interface SummaryMeetingLink {
+  localId: string;
+  kind: "meetings";
+  /** 예: 회의 · 할 일 */
+  label: string;
+  entry: MeetingItemRef;
+}
+
+function singleEvidence(ref: Extract<SummaryEvidenceRef, { kind: EvidenceKind }>): AuthorEvidence {
   return {
     commits: ref.kind === "commits" ? [String(ref.id)] : [],
     pullRequests: ref.kind === "pullRequests" ? [Number(ref.id)] : [],
@@ -30,10 +40,14 @@ export function linkSummaryEvidence(
   refs: Readonly<Record<string, SummaryEvidenceRef>>,
   catalog: EvidenceCatalog,
   repo: RepoRef,
-): SummaryLink[] {
-  return localIds.flatMap((localId): SummaryLink[] => {
+): (SummaryLink | SummaryMeetingLink)[] {
+  return localIds.flatMap((localId): (SummaryLink | SummaryMeetingLink)[] => {
     const ref = refs[localId];
     if (!ref) return [];
+    if (ref.kind === "meetings") {
+      const label = `회의 · ${MEETING_KIND_LABELS[ref.entry.item.kind]}`;
+      return [{ localId, kind: ref.kind, label, entry: ref.entry }];
+    }
     const resolved = resolveEvidence(singleEvidence(ref), catalog, repo);
 
     switch (ref.kind) {

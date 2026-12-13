@@ -24,6 +24,8 @@
   --ev-review-bg: #ecfdf5;
   --ev-issue: #b45309;
   --ev-issue-bg: #fffbeb;
+  --ev-meeting: #be185d;
+  --ev-meeting-bg: #fdf2f8;
 
   --chart-series-1: #2a78d6;
   --chart-series-2: #eb6834;
@@ -51,6 +53,8 @@
   --color-ev-review-bg: var(--ev-review-bg);
   --color-ev-issue: var(--ev-issue);
   --color-ev-issue-bg: var(--ev-issue-bg);
+  --color-ev-meeting: var(--ev-meeting);
+  --color-ev-meeting-bg: var(--ev-meeting-bg);
   --font-sans: var(--font-noto-sans-kr);
   --font-mono: var(--font-geist-mono);
 }
@@ -75,6 +79,8 @@
     --ev-review-bg: #022c22;
     --ev-issue: #fcd34d;
     --ev-issue-bg: #451a03;
+    --ev-meeting: #f9a8d4;
+    --ev-meeting-bg: #500724;
 
     --chart-series-1: #3987e5;
     --chart-series-2: #d95926;

@@ -107,6 +107,8 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
       meeting && meetingActivity ? addMeetingAxis(scores, meeting.people, meetingActivity) : scores,
     [scores, meeting, meetingActivity],
   );
+  // 요약과 질문을 만들 때 쓴 입력이 그대로인지 비교하는 값
+  const inputKey = useMemo(() => JSON.stringify([mapping, meeting]), [mapping, meeting]);
   const manualMembers = chartMembers.filter((member) => isManualId(member.id));
   const chartNotes = meeting
     ? describeMeetingAxis(meeting, scores.length, chartMembers.length)
@@ -223,24 +225,26 @@ export function ContributionReport({ result }: { result: AnalyzeResponse }) {
         <>
           <MeetingNotes rows={rows} repo={result.repo} onAnalysisChange={setMeeting} />
 
-          {scores.length > 0 && (
+          {chartMembers.length > 0 && (
             <ActivitySummary
               rows={rows}
-              scores={scores}
+              members={chartMembers}
               catalog={result.evidenceCatalog}
               scopes={scopes}
+              meeting={meeting}
               repo={result.repo}
-              mappingKey={JSON.stringify(mapping)}
+              mappingKey={inputKey}
             />
           )}
 
-          {scores.length > 0 && (
+          {chartMembers.length > 0 && (
             <RetroQuestions
               rows={rows}
-              scores={scores}
+              members={chartMembers}
               catalog={result.evidenceCatalog}
               scopes={scopes}
-              mappingKey={JSON.stringify(mapping)}
+              meeting={meeting}
+              mappingKey={inputKey}
             />
           )}
 

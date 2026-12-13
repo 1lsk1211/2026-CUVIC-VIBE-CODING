@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AuthorStats, EvidenceCatalog } from "@/types/github";
+import type { MeetingItemKind } from "@/types/meeting";
 import type { TeamRow } from "./apply-team-mapping";
+import { toMeetingPerson } from "./build-meeting-request";
 import { buildRetroFacts } from "./build-retro-facts";
 import { scoreTeamRows } from "./score-axes";
+import { addMeetingAxis, collectMeetingActivity, type MeetingAnalysis } from "./score-meetings";
 
 const EMPTY = { commits: [], pullRequests: [], reviews: [], issues: [] };
 
@@ -124,5 +127,63 @@ describe("buildRetroFacts", () => {
 
     expect(texts).toContain("수집 범위에서 팀원이 연 PR 기록 없음");
     expect(texts).toContain("분석 범위 한도로 일부만 포함: 커밋 전체 812개 중 최근 500개");
+  });
+});
+
+const item = (kind: MeetingItemKind, summary: string, ...memberIds: string[]) => ({
+  kind,
+  summary,
+  memberIds,
+  evidence: [{ line: 1, text: summary }],
+});
+
+const manual = toMeetingPerson({ id: "manual:p", name: "박지훈" });
+const meeting: MeetingAnalysis = {
+  people: [{ ...kim, aliases: [] }, manual],
+  names: { kim: ["민수", "김민수"], "manual:p": ["박지훈"] },
+  results: [
+    {
+      noteId: "n1",
+      status: "ok",
+      meeting: {
+        noteId: "n1",
+        title: "1차 회의",
+        date: "2026-03-10",
+        attendeeIds: ["kim", "manual:p"],
+        unmatchedNames: ["최교수"],
+        items: [
+          item("report", "박지훈이 설문 데이터 120건을 적재했다.", "manual:p"),
+          item("action_item", "김민수와 박지훈이 발표를 맡기로 했다.", "kim", "manual:p"),
+          item("decision", "최교수가 정한 날짜에 김민수가 발표한다."),
+          item("action_item", "최교수가 장소를 예약하기로 했다."),
+        ],
+      },
+    },
+    { noteId: "n2", status: "failed", error: "실패" },
+  ],
+};
+
+describe("buildRetroFacts: 회의록", () => {
+  const scores = addMeetingAxis(scoreTeamRows([kim]), meeting.people, collectMeetingActivity(meeting));
+  const { team, members } = buildRetroFacts([kim], scores, catalog, [], meeting);
+  const texts = (facts: { text: string }[]) => facts.map((fact) => fact.text);
+
+  it("팀 사실에 회의 항목 수와 이름을 가린 결정을 더한다", () => {
+    expect(texts(team.facts).slice(-3)).toEqual([
+      "영역별 기록이 있는 팀원 수 (팀원 2명 중): 코드 1명, 리뷰 1명, 이슈·기획 0명, 회의 2명",
+      "분석한 회의록 1개에서 추출한 항목: 결정 1개, 할 일 2개, 제안·공유 1개",
+      '회의에서 정한 내용: "다른 사람이 정한 날짜에 팀원이 발표한다."',
+    ]);
+  });
+
+  it("직접 추가한 팀원은 회의 사실로 질문을 만들고, 이름은 가린다", () => {
+    expect(members[1]).toMatchObject({ memberId: "manual:p", names: ["박지훈"] });
+    expect(texts(members[1].facts)).toEqual([
+      "직접 추가한 팀원이라 연결된 GitHub 기록 없음",
+      "참석자로 적힌 회의 1개 (분석한 회의록 1개 중)",
+      '회의에서 맡기로 한 일 1건: "다른 팀원과 본인이 발표를 맡기로 했다."',
+      '회의에서 제안하거나 공유한 내용 1건: "본인이 설문 데이터 120건을 적재했다."',
+    ]);
+    expect(members[0].names).toEqual(["김민수", "minsu", "민수"]);
   });
 });
