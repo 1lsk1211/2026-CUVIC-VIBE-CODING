@@ -1,4 +1,5 @@
 import type { Octokit } from "octokit";
+import type { CommitFiles, CommitFilesCache } from "@/lib/cache/commit-files-cache";
 import type { CommitSummary, CommitWithFiles, FileChange, RepoRef } from "@/types/github";
 
 export const DETAIL_CONCURRENCY = 5;
@@ -57,14 +58,31 @@ async function fetchCommitFiles(
   }
 }
 
-/** 커밋별 파일 변경 내역을 붙인다. 머지 커밋은 집계하지 않으므로 요청하지 않는다. */
-export function fetchCommitDetails(
+/**
+ * 커밋별 파일 변경 내역을 붙인다. 머지 커밋은 집계하지 않으므로 요청하지 않는다.
+ * 캐시가 있으면 먼저 조회하고, 없는 커밋만 GitHub에 요청한다.
+ */
+export async function fetchCommitDetails(
   octokit: Pick<Octokit, "request">,
   repo: RepoRef,
   commits: readonly CommitSummary[],
+  cache: CommitFilesCache | null = null,
 ): Promise<CommitWithFiles[]> {
-  return mapWithConcurrency(commits, DETAIL_CONCURRENCY, async (commit) => ({
-    ...commit,
-    files: commit.parentCount > 1 ? [] : await fetchCommitFiles(octokit, repo, commit.sha),
-  }));
+  const shas = commits.filter((commit) => commit.parentCount <= 1).map((commit) => commit.sha);
+  const filesBySha = (await cache?.read(shas)) ?? new Map<string, FileChange[]>();
+  const missing = shas.filter((sha) => !filesBySha.has(sha));
+  const fetched: CommitFiles[] = [];
+
+  try {
+    await mapWithConcurrency(missing, DETAIL_CONCURRENCY, async (sha) => {
+      const files = await fetchCommitFiles(octokit, repo, sha);
+      filesBySha.set(sha, files);
+      fetched.push({ sha, files });
+    });
+  } finally {
+    // 요청 한도 등으로 중간에 실패해도 받은 만큼 저장해 다음 분석에서 이어서 받는다.
+    await cache?.write(fetched);
+  }
+
+  return commits.map((commit) => ({ ...commit, files: filesBySha.get(commit.sha) ?? [] }));
 }

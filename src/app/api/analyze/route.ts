@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { aggregateByAuthor } from "@/lib/analysis/aggregate-by-author";
 import { summarizeActivity } from "@/lib/analysis/summarize-activity";
+import { createCommitFilesCache } from "@/lib/cache/commit-files-cache";
 import { createGitHubClient } from "@/lib/github/client";
 import { type GitHubErrorKind, toGitHubApiError } from "@/lib/github/errors";
 import { fetchCommitDetails } from "@/lib/github/fetch-commit-details";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     const { defaultBranch, totalCommits, commits } = await fetchCommits(octokit, repo);
     // 요청 수가 많은 커밋 상세보다 먼저 수집해, 실패하면 빠르게 안내한다.
     const activity = await fetchRepositoryActivity(octokit, repo);
-    const withFiles = await fetchCommitDetails(octokit, repo, commits);
+    const withFiles = await fetchCommitDetails(octokit, repo, commits, createCommitFilesCache());
 
     const response: AnalyzeResponse = {
       ...aggregateByAuthor(withFiles, activity),
