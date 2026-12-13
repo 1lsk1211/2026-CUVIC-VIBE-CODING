@@ -6,7 +6,7 @@ import type { TeamRow } from "@/lib/analysis/apply-team-mapping";
 import { buildSummaryInput, type SummaryEvidenceRef } from "@/lib/analysis/build-summary-input";
 import { linkSummaryEvidence } from "@/lib/analysis/link-summary-evidence";
 import type { ChartMember, MeetingAnalysis } from "@/lib/analysis/score-meetings";
-import type { AnalyzeErrorResponse, EvidenceCatalog, RepoRef } from "@/types/github";
+import type { EvidenceCatalog, RepoRef } from "@/types/github";
 import type { SummaryBlock, SummaryOutcome, SummaryResponse } from "@/types/summary";
 import { describeApiError } from "./report-shared";
 import { Avatar } from "./ui/Avatar";
@@ -173,7 +173,7 @@ export function ActivitySummary({
           : {
               status: "error",
               mappingKey: requestedKey,
-              message: describeApiError(body as AnalyzeErrorResponse),
+              message: describeApiError(response.status, body),
             },
       );
     } catch {

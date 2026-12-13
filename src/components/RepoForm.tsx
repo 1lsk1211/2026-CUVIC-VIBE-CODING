@@ -1,15 +1,10 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import type { AnalyzeErrorResponse, AnalyzeResponse } from "@/types/github";
+import type { AnalyzeResponse } from "@/types/github";
 import { ContributionReport } from "./ContributionReport";
+import { describeApiError } from "./report-shared";
 import { Skeleton } from "./ui/Skeleton";
-
-function describeError(body: AnalyzeErrorResponse): string {
-  if (!body.retryAt) return body.error;
-  const time = new Date(body.retryAt).toLocaleTimeString("ko-KR");
-  return `${body.error} ${time} 이후 다시 시도해 주세요.`;
-}
 
 export function RepoForm() {
   const [repoUrl, setRepoUrl] = useState("");
@@ -33,7 +28,7 @@ export function RepoForm() {
       if (response.ok) {
         setResult(body as AnalyzeResponse);
       } else {
-        setError(describeError(body as AnalyzeErrorResponse));
+        setError(describeApiError(response.status, body));
       }
     } catch {
       setError("서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.");

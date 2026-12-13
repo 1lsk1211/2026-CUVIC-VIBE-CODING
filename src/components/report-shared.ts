@@ -1,5 +1,6 @@
 import type { EvidenceKind } from "@/lib/analysis/score-axes";
 import type { ChartAxis } from "@/lib/analysis/score-meetings";
+import type { AnalyzeErrorResponse } from "@/types/github";
 
 export const MAX_COMPARE = 3;
 
@@ -41,9 +42,19 @@ export function describeRaw({ raw }: ChartAxis): string {
   return raw.map((metric) => `${metric.label} ${formatNumber(metric.value)}`).join(" · ");
 }
 
-/** API 오류 응답을 안내 문구로 바꾼다. 재시도 시각이 있으면 함께 알린다. */
-export function describeApiError(body: { error: string; retryAt?: string }): string {
-  if (!body.retryAt) return body.error;
-  const time = new Date(body.retryAt).toLocaleTimeString("ko-KR");
-  return `${body.error} ${time} 이후 다시 시도해 주세요.`;
+/**
+ * API 오류 응답을 안내 문구로 바꾼다. 재시도 시각이 있으면 함께 알린다.
+ * 배포 환경의 방화벽은 error에 문구 대신 객체를 넣어 보내므로, 문구가 아니면 상태 코드로 안내한다.
+ */
+export function describeApiError(status: number, body: unknown): string {
+  const { error, retryAt } = (body ?? {}) as Partial<Record<keyof AnalyzeErrorResponse, unknown>>;
+  if (typeof error !== "string") {
+    // 방화벽의 요청 제한은 10분 단위로 풀린다(README의 배포 안내).
+    return status === 429
+      ? "요청이 많아 잠시 제한되었습니다. 10분 뒤 다시 시도해 주세요."
+      : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  }
+  if (typeof retryAt !== "string") return error;
+  const time = new Date(retryAt).toLocaleTimeString("ko-KR");
+  return `${error} ${time} 이후 다시 시도해 주세요.`;
 }
