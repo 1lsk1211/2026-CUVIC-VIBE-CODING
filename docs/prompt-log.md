@@ -378,7 +378,6 @@ Claude Code에 입력한 프롬프트가 `.claude/hooks/log-prompt.js`에 의해
 
 > 그렇게 진행하고 PR 만들어줘
 
-<<<<<<< Updated upstream
 ### 2026-12-13 18:14:49 (session f9a4a7f4)
 
 > 병합했고 Vercel 배포했어 확인해줘
@@ -400,7 +399,7 @@ Claude Code에 입력한 프롬프트가 `.claude/hooks/log-prompt.js`에 의해
 > 응 고치고 PR 만들어줘
 > 
 > 그리고 추가적으로 ~팀플 기여도 리포터~에 맞는 로고도 하나 만들어서 붙여주고
-=======
+
 ### 2026-12-13 18:32:00 (session f9a4a7f4)
 
 > 둘 다 병합했어 배포된 주소 확인해줘
@@ -428,4 +427,3 @@ Claude Code에 입력한 프롬프트가 `.claude/hooks/log-prompt.js`에 의해
 ### 2026-12-14 16:50:54 (session f9a4a7f4)
 
 > 그냥 PR 하나 만들어
->>>>>>> Stashed changes
