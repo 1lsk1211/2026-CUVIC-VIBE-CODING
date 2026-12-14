@@ -21,7 +21,11 @@ import {
   setRowNames,
   toMeetingPerson,
 } from "@/lib/analysis/build-meeting-request";
-import { type MeetingAnalysis, MEETING_KIND_LABELS } from "@/lib/analysis/score-meetings";
+import {
+  groupMeetingItems,
+  type MeetingAnalysis,
+  MEETING_KIND_LABELS,
+} from "@/lib/analysis/score-meetings";
 import type { RepoRef } from "@/types/github";
 import type {
   MeetingItem,
@@ -115,17 +119,12 @@ function ItemRow({
 }) {
   return (
     <li className="rounded-xl border border-line bg-surface p-3">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-link">
-          {MEETING_KIND_LABELS[item.kind]}
-        </span>
-        <span className="text-muted">
-          {item.memberIds.length > 0
-            ? item.memberIds.map((id) => memberNames[id] ?? "알 수 없음").join(", ")
-            : "연결된 팀원 없음"}
-        </span>
-      </div>
-      <p className="mt-1.5 text-sm leading-6">{item.summary}</p>
+      <p className="text-xs text-muted">
+        {item.memberIds.length > 0
+          ? item.memberIds.map((id) => memberNames[id] ?? "알 수 없음").join(", ")
+          : "연결된 팀원 없음"}
+      </p>
+      <p className="mt-1 text-sm leading-6">{item.summary}</p>
       <details className="mt-1 text-xs text-muted">
         <summary className="cursor-pointer">회의록 원문 {item.evidence.length}줄</summary>
         <ul className="mt-1 rounded-lg bg-surface-muted px-3 py-2 leading-5">
@@ -181,11 +180,23 @@ function MeetingResult({
       {meeting.items.length === 0 ? (
         <p className="text-sm text-muted">회의록에서 정리할 항목을 찾지 못했습니다.</p>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {meeting.items.map((item, index) => (
-            <ItemRow key={index} item={item} memberNames={memberNames} />
+        <div className="flex flex-col gap-4">
+          {groupMeetingItems(meeting.items).map(({ kind, items }) => (
+            <section key={kind}>
+              <h4 className="mb-2 flex items-center gap-2 text-xs">
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-link">
+                  {MEETING_KIND_LABELS[kind]}
+                </span>
+                <span className="font-normal text-muted">{formatNumber(items.length)}개</span>
+              </h4>
+              <ul className="grid gap-3 md:grid-cols-2">
+                {items.map((item, index) => (
+                  <ItemRow key={index} item={item} memberNames={memberNames} />
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </>
   );

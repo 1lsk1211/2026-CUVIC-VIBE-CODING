@@ -24,6 +24,27 @@ export const MEETING_KIND_LABELS: Record<MeetingItemKind, string> = {
   report: "공유",
 };
 
+/** 회의록 결과를 보여 주는 순서. 정해진 것과 해야 할 것을 먼저 둔다. */
+const MEETING_KIND_ORDER: readonly MeetingItemKind[] = [
+  "decision",
+  "action_item",
+  "proposal",
+  "report",
+];
+
+export interface MeetingItemGroup {
+  kind: MeetingItemKind;
+  items: MeetingItem[];
+}
+
+/** 회의 항목을 분류별로 묶는다. 분류 안에서는 회의록 순서를 유지하고, 항목이 없는 분류는 뺀다. */
+export function groupMeetingItems(items: readonly MeetingItem[]): MeetingItemGroup[] {
+  return MEETING_KIND_ORDER.map((kind) => ({
+    kind,
+    items: items.filter((item) => item.kind === kind),
+  })).filter((group) => group.items.length > 0);
+}
+
 /** 분석에 성공한 회의록만 꺼낸다. */
 export function getParsedMeetings({ results }: Pick<MeetingAnalysis, "results">): ParsedMeeting[] {
   return results.flatMap((result) => (result.status === "ok" ? [result.meeting] : []));

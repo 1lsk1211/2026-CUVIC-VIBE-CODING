@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MeetingItemKind, MeetingParseOutcome } from "@/types/meeting";
 import { type MeetingPerson, toMeetingPerson } from "./build-meeting-request";
 import { SCORE_AXES, type MemberScores } from "./score-axes";
-import { addMeetingAxis, collectMeetingActivity } from "./score-meetings";
+import { addMeetingAxis, collectMeetingActivity, groupMeetingItems } from "./score-meetings";
 
 const person = (id: string): MeetingPerson => ({
   id,
@@ -94,6 +94,31 @@ describe("collectMeetingActivity", () => {
   it("최신 회의부터 정렬하고 날짜가 없는 회의는 뒤로 보낸다", () => {
     const { attended } = collectMeetingActivity({ people, results }).get("a")!;
     expect(attended.map((ref) => ref.noteId)).toEqual(["n3", "n1", "n2"]);
+  });
+});
+
+describe("groupMeetingItems", () => {
+  it("결정, 할 일, 제안, 공유 순서로 묶고 분류 안에서는 원래 순서를 지킨다", () => {
+    const groups = groupMeetingItems([
+      item("report", "a"),
+      item("action_item", "b"),
+      item("proposal", "a"),
+      item("decision"),
+      item("action_item", "a"),
+    ]);
+
+    expect(groups.map((group) => group.kind)).toEqual([
+      "decision",
+      "action_item",
+      "proposal",
+      "report",
+    ]);
+    expect(groups[1].items.map((entry) => entry.memberIds)).toEqual([["b"], ["a"]]);
+  });
+
+  it("항목이 없는 분류는 뺀다", () => {
+    expect(groupMeetingItems([item("report", "a")]).map((group) => group.kind)).toEqual(["report"]);
+    expect(groupMeetingItems([])).toEqual([]);
   });
 });
 
